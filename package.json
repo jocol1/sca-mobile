@@ -1,22 +1,45 @@
 {
   "name": "sca-mobile",
   "version": "1.0.0",
-  "main": "index.ts",
+  "main": "expo-router/entry",
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "@tanstack/react-query": "^5.108.4",
     "expo": "~58.0.26",
+    "expo-auth-session": "~58.0.20",
+    "expo-constants": "~58.0.16",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
+    "expo-linking": "~58.0.17",
+    "expo-notifications": "~58.1.10",
+    "expo-router": "~58.0.32",
+    "expo-secure-store": "~58.0.3",
     "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "expo-web-browser": "~58.1.0",
+    "lucide-react-native": "^1.79.0",
     "react": "19.3.0",
-    "react-native": "0.88.1"
+    "react-dom": "^19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "babel-preset-expo": "^58.0.26",
     "typescript": "~6.0.3"
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web"
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "web": "expo start --web",
+    "admin": "npm --prefix admin run dev",
+    "test": "npx tsx --test lib/person.test.ts lib/demo.test.ts lib/parse.test.ts lib/contactActions.test.ts lib/phone.test.ts lib/nav.test.ts"
   },
   "private": true
 }
