@@ -84,21 +84,27 @@ export default function SourceContactScreen() {
   const dossier = q.data ?? null;
 
   useEffect(() => {
-    if (!dossier) return;
-    if (dossier.stage === "smart") {
-      router.replace(`/person/${dossier.id}`);
-      return;
-    }
+    if (dossier?.stage === "smart") router.replace(`/person/${dossier.id}`);
+  }, [dossier?.id, dossier?.stage]);
+
+  // Hydrate editor when query payload identity changes (avoid sync setState in effect).
+  const seedKey = dossier
+    ? `${dossier.id}:${dossier.fields.map((f) => `${f.key}=${f.value}`).join("|").slice(0, 200)}`
+    : "";
+  useEffect(() => {
+    if (!dossier || dossier.stage === "smart") return;
     const next: Record<string, string> = {};
     for (const key of SCA_CARD_KEYS) {
       const value = dossier.fields.find((f) => f.key === key)?.value;
       if (value) next[key] = String(value);
     }
-    setDraft(next);
-    setRelations(valuesOf(dossier.fields, REL_KEY));
-    setHistory(valuesOf(dossier.fields, HIST_KEY));
-    setNote(valuesOf(dossier.fields, NOTE_KEY)[0] || "");
-  }, [dossier]);
+    queueMicrotask(() => {
+      setDraft(next);
+      setRelations(valuesOf(dossier.fields, REL_KEY));
+      setHistory(valuesOf(dossier.fields, HIST_KEY));
+      setNote(valuesOf(dossier.fields, NOTE_KEY)[0] || "");
+    });
+  }, [seedKey, dossier]);
 
   const headline = dossier ? dossierHeadline(dossier) : "";
   const meta = dossier ? dossierMeta(dossier) : null;
@@ -266,14 +272,35 @@ export default function SourceContactScreen() {
                 draft={relDraft}
                 onDraft={setRelDraft}
                 onAdd={() => {
-                  if (!relDraft.trim()) return;
-                  setRelations((c) => [...c, relDraft.trim()]);
+                  if (!relDraft.trim() || !dossier) return;
+                  const next = [...relations, relDraft.trim()];
+                  setRelations(next);
                   setRelDraft("");
-                  setSaveState("idle");
+                  void persist(
+                    replaceKey(
+                      replaceKey(replaceKey(dossier.fields, REL_KEY, next), HIST_KEY, history),
+                      NOTE_KEY,
+                      note.trim() ? [note.trim()] : [],
+                    ),
+                  ).then(() => {
+                    setSaveState("saved");
+                    void qc.invalidateQueries({ queryKey: ["sca-source-contact", id] });
+                  });
                 }}
                 onRemove={(index) => {
-                  setRelations((c) => c.filter((_, i) => i !== index));
-                  setSaveState("idle");
+                  if (!dossier) return;
+                  const next = relations.filter((_, i) => i !== index);
+                  setRelations(next);
+                  void persist(
+                    replaceKey(
+                      replaceKey(replaceKey(dossier.fields, REL_KEY, next), HIST_KEY, history),
+                      NOTE_KEY,
+                      note.trim() ? [note.trim()] : [],
+                    ),
+                  ).then(() => {
+                    setSaveState("saved");
+                    void qc.invalidateQueries({ queryKey: ["sca-source-contact", id] });
+                  });
                 }}
               />
             ) : null}
@@ -286,33 +313,62 @@ export default function SourceContactScreen() {
                 draft={histDraft}
                 onDraft={setHistDraft}
                 onAdd={() => {
-                  if (!histDraft.trim()) return;
-                  setHistory((c) => [...c, histDraft.trim()]);
+                  if (!histDraft.trim() || !dossier) return;
+                  const next = [...history, histDraft.trim()];
+                  setHistory(next);
                   setHistDraft("");
-                  setSaveState("idle");
+                  void persist(
+                    replaceKey(
+                      replaceKey(replaceKey(dossier.fields, HIST_KEY, next), REL_KEY, relations),
+                      NOTE_KEY,
+                      note.trim() ? [note.trim()] : [],
+                    ),
+                  ).then(() => {
+                    setSaveState("saved");
+                    void qc.invalidateQueries({ queryKey: ["sca-source-contact", id] });
+                  });
                 }}
                 onRemove={(index) => {
-                  setHistory((c) => c.filter((_, i) => i !== index));
-                  setSaveState("idle");
+                  if (!dossier) return;
+                  const next = history.filter((_, i) => i !== index);
+                  setHistory(next);
+                  void persist(
+                    replaceKey(
+                      replaceKey(replaceKey(dossier.fields, HIST_KEY, next), REL_KEY, relations),
+                      NOTE_KEY,
+                      note.trim() ? [note.trim()] : [],
+                    ),
+                  ).then(() => {
+                    setSaveState("saved");
+                    void qc.invalidateQueries({ queryKey: ["sca-source-contact", id] });
+                  });
                 }}
               />
             ) : null}
 
             {tab === "notes" ? (
-              <View style={styles.field}>
-                <Text style={styles.label}>Ghi chú Source</Text>
-                <TextInput
-                  value={note}
-                  onChangeText={(value) => {
-                    setNote(value);
-                    setSaveState("idle");
-                  }}
-                  style={[styles.input, styles.noteInput]}
-                  multiline
-                  textAlignVertical="top"
-                  placeholder="Ghi chú gắn contact danh bạ thô…"
-                  placeholderTextColor={color.faint}
-                />
+              <View style={{ gap: 12 }}>
+                <View style={styles.field}>
+                  <Text style={styles.label}>Ghi chú Source</Text>
+                  <TextInput
+                    value={note}
+                    onChangeText={(value) => {
+                      setNote(value);
+                      setSaveState("idle");
+                    }}
+                    style={[styles.input, styles.noteInput]}
+                    multiline
+                    textAlignVertical="top"
+                    placeholder="Ghi chú gắn contact danh bạ thô…"
+                    placeholderTextColor={color.faint}
+                  />
+                </View>
+                {dossier.sourceText.trim() ? (
+                  <View style={styles.field}>
+                    <Text style={styles.label}>Nguồn nhập</Text>
+                    <Text style={styles.sourceText}>{dossier.sourceText}</Text>
+                  </View>
+                ) : null}
               </View>
             ) : null}
 
@@ -489,6 +545,7 @@ const styles = StyleSheet.create({
     color: color.text,
   },
   noteInput: { minHeight: 140, paddingTop: 12 },
+  sourceText: { fontSize: 14, lineHeight: 21, color: color.slate700 },
   saveHint: { marginTop: 4, fontSize: 12, color: color.muted, lineHeight: 17 },
   emptyHint: { fontSize: 13, color: color.faint },
 

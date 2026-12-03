@@ -8,7 +8,7 @@ import {
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from "react-native";
-import { Redirect, router } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import Svg, { Circle, G, Line, Text as SvgText } from "react-native-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -23,11 +23,12 @@ type Size = { w: number; h: number };
 
 export default function PowerMapScreen() {
   const { session } = useAuth();
+  const { id: focusId } = useLocalSearchParams<{ id?: string }>();
   const list = useQuery({ queryKey: ["sca-people"], queryFn: () => listDossiers("smart") });
   const people = list.data ?? [];
   const nodes = useMemo(() => powerNodes(people), [people]);
-  const [centerId, setCenterId] = useState<string | null>(null);
-  const center = people.find((p) => p.id === (centerId ?? nodes[0]?.id)) ?? null;
+  const [centerId, setCenterId] = useState<string | null>(typeof focusId === "string" ? focusId : null);
+  const center = people.find((p) => p.id === (centerId ?? focusId ?? nodes[0]?.id)) ?? null;
   const edges = useMemo(() => (center ? edgesForPerson(center, people) : []), [center, people]);
 
   const [size, setSize] = useState<Size>({ w: 360, h: 420 });
@@ -243,7 +244,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   overlayEmpty: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
     padding: 24,

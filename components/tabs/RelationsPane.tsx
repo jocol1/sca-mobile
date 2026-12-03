@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { Users } from "lucide-react-native";
+import { Network, Users } from "lucide-react-native";
 import { ROLE_ICONS } from "../../lib/chrome";
 import { parseNameRole } from "../../lib/parse";
 import { fieldLabel, t } from "../../lib/strings";
@@ -10,28 +10,39 @@ import type { ScaDossier } from "../../lib/types";
 import { TabTitle } from "./FieldBlock";
 
 export function RelationsPane({ dossier }: { dossier: ScaDossier }) {
+  const filled = TAB_KEYS.relations.filter((key) => fieldValue(dossier, key).trim()).length;
+
   return (
     <ScrollView contentContainerStyle={styles.body} style={styles.root}>
-      <View style={styles.head}>
-        <TabTitle>{t.tab_relations}</TabTitle>
-        <Pressable style={styles.mapBtn} onPress={() => router.push("/power-map")}>
-          <Text style={styles.mapText}>Bản đồ</Text>
-        </Pressable>
-      </View>
-      <Text style={styles.lead}>Tám vai xung quanh người này — mỗi ô một quan hệ, không cắt chữ.</Text>
+      <TabTitle>{t.tab_relations}</TabTitle>
+      <Text style={styles.lead}>Tám vai xung quanh người này — mở bản đồ để xem mạng đầy đủ.</Text>
+
+      <Pressable style={styles.mapCard} onPress={() => router.push(`/power-map?id=${dossier.id}`)}>
+        <View style={styles.mapIcon}>
+          <Network size={22} color={color.leafText} />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={styles.mapTitle}>Bản đồ ảnh hưởng</Text>
+          <Text style={styles.mapSub}>
+            {filled}/8 vai đã có · xem graph quan hệ quanh {dossier.displayName}
+          </Text>
+        </View>
+        <Text style={styles.mapCta}>Mở</Text>
+      </Pressable>
+
       {TAB_KEYS.relations.map((key) => {
         const Icon = ROLE_ICONS[key] ?? Users;
         const raw = fieldValue(dossier, key);
         const parsed = parseNameRole(raw);
-        const filled = Boolean(raw.trim());
+        const has = Boolean(raw.trim());
         return (
-          <View key={key} style={[styles.card, !filled && styles.cardEmpty]}>
+          <View key={key} style={[styles.card, !has && styles.cardEmpty]}>
             <View style={styles.icon}>
               <Icon size={18} color={color.leafText} />
             </View>
             <View style={{ flex: 1, gap: 4 }}>
               <Text style={styles.role}>{fieldLabel(key)}</Text>
-              <Text style={[styles.name, !filled && styles.empty]}>{parsed.name || t.emptyYet}</Text>
+              <Text style={[styles.name, !has && styles.empty]}>{parsed.name || t.emptyYet}</Text>
               {parsed.role ? <Text style={styles.sub}>{parsed.role}</Text> : null}
             </View>
           </View>
@@ -44,17 +55,28 @@ export function RelationsPane({ dossier }: { dossier: ScaDossier }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.pane },
   body: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 48, gap: 12 },
-  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  mapBtn: {
-    borderRadius: 999,
+  lead: { fontSize: 14, lineHeight: 20, color: color.muted, marginBottom: 4 },
+  mapCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: color.leafSofter,
     borderWidth: 1,
     borderColor: color.leafBorder,
-    backgroundColor: color.leafSofter,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
   },
-  mapText: { fontSize: 13, fontWeight: "800", color: color.leafText },
-  lead: { fontSize: 14, lineHeight: 20, color: color.muted, marginBottom: 4 },
+  mapIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: color.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mapTitle: { fontSize: 16, fontWeight: "800", color: color.leafText },
+  mapSub: { fontSize: 13, color: color.muted, lineHeight: 18 },
+  mapCta: { fontSize: 14, fontWeight: "800", color: color.leafText },
   card: {
     flexDirection: "row",
     gap: 14,
@@ -78,5 +100,5 @@ const styles = StyleSheet.create({
   role: { fontSize: 13, fontWeight: "700", color: color.muted },
   name: { fontSize: 17, fontWeight: "700", color: color.text, lineHeight: 24 },
   empty: { fontStyle: "italic", fontWeight: "400", color: color.faint },
-  sub: { fontSize: 14, lineHeight: 20, color: color.slate600 },
+  sub: { fontSize: 13, color: color.muted },
 });

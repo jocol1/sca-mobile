@@ -142,6 +142,8 @@ export const t = {
   field_counsel_move: "Nên làm",
   field_counsel_avoid: "Không nên",
   field_counsel_ask: "Câu hỏi lần gặp",
+  field_counsel_advisor: "Quân sư",
+  field_portrait: "Chân dung",
   field_library_doc: "Tài liệu",
   field_life_event: "Mốc sự kiện",
   aliasPlaceholder: "Tên bạn thường gọi người này",

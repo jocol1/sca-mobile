@@ -4,6 +4,8 @@ import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkles, Share2, Star } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AnalysisScopeSheet } from "../../components/AnalysisScopeSheet";
+import { FloatingChatBot } from "../../components/FloatingChatBot";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { SectionRail } from "../../components/SectionRail";
 import { TabPane } from "../../components/TabPane";
@@ -24,6 +26,7 @@ export default function PersonScreen() {
   const client = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [tab, setTab] = useState<ScaTabId>("profile");
+  const [analyzeOpen, setAnalyzeOpen] = useState(false);
   const list = useQuery({
     queryKey: ["sca-people-all"],
     queryFn: async () => {
@@ -108,12 +111,12 @@ export default function PersonScreen() {
           dossier ? (
             <>
               <Pressable
-                onPress={() => router.push(`/chat-ai?id=${dossier.id}`)}
-                accessibilityLabel="Chat AI"
+                onPress={() => setAnalyzeOpen(true)}
+                accessibilityLabel="AI phân tích"
                 style={styles.aiBtn}
               >
                 <Sparkles size={14} color={color.leafText} />
-                <Text style={styles.aiText}>Chat</Text>
+                <Text style={styles.aiText}>Phân tích</Text>
               </Pressable>
               <Pressable
                 onPress={() => router.push(`/smart-input?id=${dossier.id}`)}
@@ -152,9 +155,22 @@ export default function PersonScreen() {
       <View style={[styles.body, tablet && styles.bodyTablet]}>
         {tablet ? <SectionRail active={tab} onChange={setTab} done={done} /> : null}
         <View style={[styles.pane, tablet && styles.paneTablet]} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          {dossier ? <TabPane tab={tab} dossier={dossier} /> : <Text style={styles.hint}>{list.isLoading ? t.saving : t.loadError}</Text>}
+          {dossier ? (
+            <TabPane key={`${dossier.id}-${tab}`} tab={tab} dossier={dossier} />
+          ) : (
+            <Text style={styles.hint}>{list.isLoading ? t.saving : t.loadError}</Text>
+          )}
         </View>
       </View>
+      {dossier ? (
+        <AnalysisScopeSheet
+          open={analyzeOpen}
+          dossier={dossier}
+          onClose={() => setAnalyzeOpen(false)}
+          onOpenCounsel={() => setTab("counsel")}
+        />
+      ) : null}
+      {dossier ? <FloatingChatBot key={dossier.id} dossier={dossier} /> : null}
     </SafeAreaView>
   );
 }

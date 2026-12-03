@@ -12,15 +12,18 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { Sparkles } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ModuleScreen } from "../../components/ModuleScreen";
 import {
+  askChatAi,
   createMeeting,
   deleteMeeting,
   listDossiers,
   listMeetings,
   updateMeeting,
 } from "../../lib/api";
+import { summarizeDossier } from "../../lib/chatAi";
 import { useScaLayout } from "../../lib/layout";
 import { t } from "../../lib/strings";
 import { color } from "../../lib/theme";
@@ -46,6 +49,7 @@ export default function MeetingsScreen() {
   const [editing, setEditing] = useState<ScaMeeting | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
+  const [brief, setBrief] = useState<string | null>(null);
   const people = useQuery({ queryKey: ["sca-people"], queryFn: () => listDossiers("smart") });
   const q = useQuery({ queryKey: ["sca-meetings", filter], queryFn: () => listMeetings({ filter }) });
   const allMeetings = useQuery({ queryKey: ["sca-meetings", "all"], queryFn: () => listMeetings({ filter: "all" }) });
@@ -106,6 +110,41 @@ export default function MeetingsScreen() {
     },
   });
 
+  const prepAi = useMutation({
+    mutationFn: async () => {
+      if (!prepPerson) throw new Error("Chọn Smart Contact trước.");
+      const past = pastWithPerson
+        .map((m) => `${new Date(m.startsAt).toLocaleDateString("vi-VN")}: ${m.title || "Cuộc hẹn"} — ${m.notes || ""}`)
+        .join("\n");
+      const prompt = [
+        "Soạn brief chuẩn bị buổi gặp (tiếng Việt, ngắn, actionable).",
+        "Gồm: Mở đầu · 3 điểm nên nói · Điều cần tránh · 3 câu hỏi · Bước tiếp theo.",
+        `Tiêu đề: ${form.title || "Buổi gặp"}`,
+        `Thời gian: ${form.when}`,
+        `Địa điểm: ${form.location || "chưa rõ"}`,
+        `Ghi chú hiện có: ${form.notes || "—"}`,
+        past ? `Lần gặp trước:\n${past}` : "Chưa có lịch sử gặp.",
+        "",
+        "Hồ sơ:",
+        summarizeDossier(prepPerson),
+      ].join("\n");
+      const { answer } = await askChatAi({
+        question: prompt,
+        dossierName: prepPerson.displayName,
+        context: summarizeDossier(prepPerson),
+      });
+      return answer;
+    },
+    onSuccess: (text) => {
+      setBrief(text);
+      setForm((c) => ({
+        ...c,
+        notes: c.notes.trim() ? `${c.notes.trim()}\n\n--- Brief AI ---\n${text}` : text,
+      }));
+    },
+    onError: (err: Error) => setFormError(err.message),
+  });
+
   const filters = useMemo(
     () =>
       [
@@ -117,6 +156,7 @@ export default function MeetingsScreen() {
   );
 
   function openCreate() {
+    setBrief(null);
     setEditing(null);
     setForm(emptyForm());
     setFormError(null);
@@ -124,6 +164,7 @@ export default function MeetingsScreen() {
   }
 
   function openEdit(item: ScaMeeting) {
+    setBrief(null);
     setEditing(item);
     setForm({
       title: item.title,
@@ -238,6 +279,24 @@ export default function MeetingsScreen() {
                   </Pressable>
                 </View>
               ) : null}
+
+              {form.dossierId && prepPerson ? (
+                <Pressable
+                  style={[styles.briefBtn, prepAi.isPending && { opacity: 0.6 }]}
+                  disabled={prepAi.isPending}
+                  onPress={() => prepAi.mutate()}
+                >
+                  {prepAi.isPending ? (
+                    <ActivityIndicator color={color.white} />
+                  ) : (
+                    <Sparkles size={16} color={color.white} />
+                  )}
+                  <Text style={styles.briefBtnText}>
+                    {prepAi.isPending ? "Đang soạn brief…" : "Soạn brief AI buổi gặp"}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {brief ? <Text style={styles.briefPreview}>{brief}</Text> : null}
 
               <TextInput
                 value={form.title}
@@ -372,6 +431,27 @@ const styles = StyleSheet.create({
   prepCounsel: { marginTop: 6, fontSize: 13, color: color.text, lineHeight: 18 },
   prepPast: { fontSize: 12, color: color.slate600 },
   prepOpen: { marginTop: 8 },
+  briefBtn: {
+    marginBottom: 10,
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: color.leaf,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+  },
+  briefBtnText: { color: color.white, fontWeight: "800", fontSize: 14 },
+  briefPreview: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: color.slate700,
+    backgroundColor: color.leafSofter,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
+  },
   filters: { flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 },
   chip: {
     borderRadius: 999,
