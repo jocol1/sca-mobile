@@ -192,6 +192,7 @@
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
     "additional_redirect_urls": [
       "sca://auth/callback",
+      "sca://source-google",
       "sca://**",
       "http://127.0.0.1:3000",
       "https://127.0.0.1:3000",
@@ -406,14 +407,16 @@
         // If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
         "email_optional": false
       },
-      // Keep enabled=true once Client ID/Secret are set in Dashboard (do not flip false on push).
+      // Credentials via env — ALWAYS push with `npm run auth:google` or `npm run config:push`
+      // (never bare `supabase config push` without those env vars; it writes the literal env(...)).
       "google": {
         "enabled": true,
         "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
         "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
         "redirect_uri": "",
         "url": "",
-        "skip_nonce_check": false,
+        // Mobile WebBrowser OAuth often needs this for Google ID token / nonce.
+        "skip_nonce_check": true,
         "email_optional": false
       }
     },

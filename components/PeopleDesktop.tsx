@@ -42,6 +42,9 @@ export function PeopleDesktop() {
         <Pressable onPress={() => void signOut()}>
           <Text style={styles.signOut}>{t.signOut}</Text>
         </Pressable>
+        <Pressable onPress={() => router.push("/power-map")} style={styles.mapBtn}>
+          <Text style={styles.mapText}>Map</Text>
+        </Pressable>
         <Pressable onPress={() => router.push("/smart-input")} style={styles.aiBtn}>
           <Sparkles size={16} color="#1e40af" />
           <Text style={styles.aiText}>{t.aiAddQuick}</Text>
@@ -163,6 +166,17 @@ const styles = StyleSheet.create({
   title: { fontSize: 32, fontWeight: "700", color: color.text, letterSpacing: -0.6 },
   subtitle: { marginTop: 4, fontSize: 14, color: color.muted },
   signOut: { fontSize: 14, fontWeight: "600", color: color.blue, paddingTop: 10, paddingHorizontal: 8 },
+  mapBtn: {
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: color.leafBorder,
+    backgroundColor: color.leafSofter,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mapText: { fontSize: 13, fontWeight: "800", color: color.leafText },
   aiBtn: {
     height: 44,
     flexDirection: "row",

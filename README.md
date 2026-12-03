@@ -23,7 +23,7 @@ Auth: email/password + Google OAuth (scheme `sca://`).
 
 - Node.js 20+  
 - Android Studio / SDK (khi build native)  
-- Tài khoản Supabase + (tuỳ chọn) Google OAuth client  
+- Tài khoản Supabase + Google OAuth **Web** client  
 
 ## Chạy local
 
@@ -44,11 +44,26 @@ Xem `.env.example`:
 ```env
 EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-# Tuỳ chọn — Google Contacts OAuth (Web client ID)
+# Google Contacts + cùng Web client với Supabase Auth
 EXPO_PUBLIC_GOOGLE_CLIENT_ID=....apps.googleusercontent.com
 ```
 
 **Không** commit file `.env`.
+
+### Google OAuth (tránh lỗi ủy quyền)
+
+1. Google Cloud → Credentials → **Web client** → Authorized redirect URIs:
+   - `https://<project-ref>.supabase.co/auth/v1/callback`
+   - `sca://source-google` (đồng bộ Contacts)
+2. Đẩy Client ID/Secret lên Supabase:
+
+```bash
+npm run auth:google
+```
+
+Khi cần push config khác, dùng `npm run config:push` (tự kèm Google env — tránh ghi đè Client ID thành chuỗi `env(...)`).
+
+App redirect cố định: `sca://auth/callback` (đã có trong Auth allow-list).
 
 ## Supabase
 

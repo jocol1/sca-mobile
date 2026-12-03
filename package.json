@@ -31,6 +31,8 @@
   "devDependencies": {
     "@types/react": "~19.3.0",
     "babel-preset-expo": "^58.0.26",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -39,7 +41,10 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "admin": "npm --prefix admin run dev",
-    "test": "npx tsx --test lib/person.test.ts lib/demo.test.ts lib/parse.test.ts lib/contactActions.test.ts lib/phone.test.ts lib/nav.test.ts"
+    "auth:google": "node scripts/fix-google-auth.mjs",
+    "config:push": "node scripts/safe-config-push.mjs",
+    "test": "npx tsx --test lib/person.test.ts lib/demo.test.ts lib/parse.test.ts lib/contactActions.test.ts lib/phone.test.ts lib/nav.test.ts lib/oauth.test.ts lib/smartMessages.test.ts lib/promoteCheck.test.ts lib/duplicates.test.ts lib/sourceHub.import.test.ts lib/mergeFields.test.ts lib/powerMap.test.ts lib/chatAi.test.ts",
+    "lint": "expo lint"
   },
   "private": true
 }

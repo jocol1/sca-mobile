@@ -27,7 +27,8 @@ export default function AddScreen() {
       void client.invalidateQueries({ queryKey: ["sca-people"] });
       void client.invalidateQueries({ queryKey: ["sca-sources"] });
       void client.invalidateQueries({ queryKey: ["sca-dashboard"] });
-      router.replace(`/person/${dossier.id}`);
+      // Source = danh bạ thô; Smart mới vào hồ sơ nhân vật (8 tab).
+      router.replace(stage === "source" ? `/source-contact/${dossier.id}` : `/person/${dossier.id}`);
     },
   });
 

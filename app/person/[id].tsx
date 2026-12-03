@@ -1,15 +1,15 @@
 import { useRef, useState } from "react";
-import { Pressable, Share, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
+import { Alert, Pressable, Share, StyleSheet, Text, View, type GestureResponderEvent } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Share2, Star } from "lucide-react-native";
+import { Sparkles, Share2, Star } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { SectionRail } from "../../components/SectionRail";
 import { TabPane } from "../../components/TabPane";
 import { TabStrip } from "../../components/TabStrip";
 import { useAuth } from "../../lib/auth";
-import { listDossiers, setFavorite } from "../../lib/api";
+import { listDossiers, setDossierStage, setFavorite } from "../../lib/api";
 import { shareDossierText } from "../../lib/contactActions";
 import { useScaLayout } from "../../lib/layout";
 import { dossierHeadline } from "../../lib/person";
@@ -40,11 +40,39 @@ export default function PersonScreen() {
       void client.invalidateQueries({ queryKey: ["sca-sources"] });
     },
   });
+  const demote = useMutation({
+    mutationFn: () => setDossierStage(String(id), "source"),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["sca-people"] }),
+        client.invalidateQueries({ queryKey: ["sca-people-all"] }),
+        client.invalidateQueries({ queryKey: ["sca-sources"] }),
+        client.invalidateQueries({ queryKey: ["sca-dashboard"] }),
+      ]);
+      router.replace(`/source-contact/${id}`);
+    },
+  });
   const dossier = (list.data ?? []).find((row) => row.id === id) ?? null;
   const start = useRef<{ x: number; y: number } | null>(null);
   const favorite = dossier?.isFavorite === true;
 
+  function confirmDemote() {
+    Alert.alert(t.demoteSource, "Hồ sơ sẽ về Danh bạ thô (Source). Không xóa dữ liệu đã có.", [
+      { text: t.close, style: "cancel" },
+      {
+        text: t.demoteSource,
+        style: "destructive",
+        onPress: () => demote.mutate(),
+      },
+    ]);
+  }
+
   if (!session) return <Redirect href="/login" />;
+
+  // Source = danh bạ thô — không vào hồ sơ 8 tab (Hồ sơ nhân vật…).
+  if (dossier?.stage === "source") {
+    return <Redirect href={`/source-contact/${id}`} />;
+  }
 
   const title = dossier ? dossierHeadline(dossier) : t.contactsTitle;
   const done = dossier
@@ -79,6 +107,29 @@ export default function PersonScreen() {
         right={
           dossier ? (
             <>
+              <Pressable
+                onPress={() => router.push(`/chat-ai?id=${dossier.id}`)}
+                accessibilityLabel="Chat AI"
+                style={styles.aiBtn}
+              >
+                <Sparkles size={14} color={color.leafText} />
+                <Text style={styles.aiText}>Chat</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push(`/smart-input?id=${dossier.id}`)}
+                accessibilityLabel={t.smartInputForPerson}
+                style={styles.aiBtn}
+              >
+                <Text style={styles.aiText}>Input</Text>
+              </Pressable>
+              <Pressable
+                onPress={confirmDemote}
+                disabled={demote.isPending}
+                accessibilityLabel={t.demoteSource}
+                style={styles.demoteBtn}
+              >
+                <Text style={styles.demoteText}>Sources</Text>
+              </Pressable>
               <Pressable
                 onPress={() => star.mutate({ favorite: !favorite })}
                 accessibilityLabel={favorite ? t.favoriteRemove : t.favoriteAdd}
@@ -116,4 +167,25 @@ const styles = StyleSheet.create({
   paneTablet: { backgroundColor: color.pane },
   hint: { fontSize: 14, color: color.muted, textAlign: "center", padding: 24 },
   headBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+  demoteBtn: {
+    borderRadius: 999,
+    backgroundColor: color.leafSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginRight: 2,
+  },
+  demoteText: { fontSize: 11, fontWeight: "800", color: color.leafText },
+  aiBtn: {
+    borderRadius: 999,
+    backgroundColor: color.leafSofter,
+    borderWidth: 1,
+    borderColor: color.leafBorder,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginRight: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  aiText: { fontSize: 11, fontWeight: "800", color: color.leafText },
 });

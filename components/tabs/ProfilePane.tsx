@@ -54,28 +54,24 @@ export function ProfilePane({ dossier }: { dossier: ScaDossier }) {
         </View>
       </View>
 
-      {strength || risk ? (
-        <View style={tablet ? styles.card : styles.block}>
-          <View style={styles.headRow}>
-            <Gem size={16} color={color.faint} />
-            <Text style={styles.blockTitle}>{t.profileStrengths}</Text>
-          </View>
-          <View style={[styles.split, tablet && styles.splitWide]}>
-            <FactCol tone="up" title={t.field_strength} text={strength} Icon={ThumbsUp} />
-            <FactCol tone="down" title={t.profileLimits} text={risk} Icon={ThumbsDown} />
-          </View>
+      <View style={tablet ? styles.card : styles.block}>
+        <View style={styles.headRow}>
+          <Gem size={16} color={color.faint} />
+          <Text style={styles.blockTitle}>{t.profileStrengths}</Text>
         </View>
-      ) : null}
+        <View style={[styles.split, tablet && styles.splitWide]}>
+          <FactCol tone="up" title={t.field_strength} text={strength} Icon={ThumbsUp} />
+          <FactCol tone="down" title={t.profileLimits} text={risk} Icon={ThumbsDown} />
+        </View>
+      </View>
 
-      {note ? (
-        <View style={tablet ? styles.card : styles.block}>
-          <View style={styles.headRow}>
-            <StickyNote size={16} color={color.faint} />
-            <Text style={styles.blockTitle}>{t.field_personal_note}</Text>
-          </View>
-          <Text style={styles.source}>{note}</Text>
+      <View style={tablet ? styles.card : styles.block}>
+        <View style={styles.headRow}>
+          <StickyNote size={16} color={color.faint} />
+          <Text style={styles.blockTitle}>{t.field_personal_note}</Text>
         </View>
-      ) : null}
+        <Text style={[styles.source, !note && styles.empty]}>{note || t.emptyYet}</Text>
+      </View>
 
       {dossier.sourceText.trim() ? (
         <Pressable onPress={() => setSourceOpen((open) => !open)} style={tablet ? styles.card : styles.block}>
@@ -111,14 +107,14 @@ function FactCol({
 }
 
 const styles = StyleSheet.create({
-  body: { paddingBottom: 40, backgroundColor: color.white },
-  bodyWide: { padding: 16, gap: 12, backgroundColor: color.pane },
+  body: { paddingBottom: 48, backgroundColor: color.white },
+  bodyWide: { padding: 16, gap: 14, backgroundColor: color.pane },
   card: {
     borderRadius: 16,
     borderWidth: 1,
     borderColor: "rgba(226,232,240,0.8)",
     backgroundColor: color.white,
-    padding: 16,
+    padding: 18,
     shadowColor: "#0f172a",
     shadowOpacity: 0.06,
     shadowRadius: 16,
@@ -127,29 +123,37 @@ const styles = StyleSheet.create({
   hero: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    gap: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: "rgba(226,232,240,0.8)",
   },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: color.blue700, alignItems: "center", justifyContent: "center" },
-  initials: { color: color.white, fontSize: 16, fontWeight: "700" },
-  heroName: { flex: 1, fontSize: 16, fontWeight: "700", color: color.text },
-  block: { paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
-  headRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
-  blockTitle: { fontSize: 14, fontWeight: "700", color: color.text },
-  factGrid: { flexDirection: "row", flexWrap: "wrap", columnGap: 24 },
-  fact: { flexDirection: "row", alignItems: "flex-start", gap: 8, minHeight: 44, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
-  factWide: { width: "48%", borderBottomWidth: 0, paddingVertical: 10 },
+  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: color.leaf, alignItems: "center", justifyContent: "center" },
+  initials: { color: color.white, fontSize: 18, fontWeight: "800" },
+  heroName: { flex: 1, fontSize: 20, fontWeight: "800", color: color.text, lineHeight: 26 },
+  block: { paddingHorizontal: 16, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
+  headRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 },
+  blockTitle: { fontSize: 15, fontWeight: "800", color: color.text },
+  factGrid: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4 },
+  fact: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    minHeight: 56,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: color.line,
+  },
+  factWide: { width: "48%", borderBottomWidth: 0, paddingVertical: 12 },
   factSpan: { width: "100%" },
-  factLabel: { fontSize: 13, color: color.muted, marginBottom: 2 },
-  factValue: { fontSize: 15, fontWeight: "500", color: color.slate700 },
-  empty: { fontStyle: "italic", fontWeight: "400", color: color.faint, marginTop: 4 },
-  split: { gap: 8 },
+  factLabel: { fontSize: 13, fontWeight: "600", color: color.muted, marginBottom: 4 },
+  factValue: { fontSize: 16, fontWeight: "600", color: color.slate700, lineHeight: 22 },
+  empty: { fontStyle: "italic", fontWeight: "400", color: color.faint, marginTop: 2 },
+  split: { gap: 10 },
   splitWide: { flexDirection: "row" },
-  col: { borderRadius: 14, padding: 12, gap: 6 },
-  colTitle: { fontSize: 13, fontWeight: "700" },
-  colBody: { fontSize: 14, lineHeight: 20, color: color.slate700 },
-  source: { fontSize: 14, lineHeight: 22, color: color.slate700, marginTop: 4 },
+  col: { borderRadius: 14, padding: 14, gap: 8 },
+  colTitle: { fontSize: 14, fontWeight: "800" },
+  colBody: { fontSize: 15, lineHeight: 22, color: color.slate700 },
+  source: { fontSize: 15, lineHeight: 24, color: color.slate700, marginTop: 4 },
 });

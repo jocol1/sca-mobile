@@ -51,7 +51,7 @@ export default function SourceNotesScreen() {
         qc.invalidateQueries({ queryKey: ["sca-sources"] }),
         qc.invalidateQueries({ queryKey: ["sca-dashboard"] }),
       ]);
-      router.replace(`/person/${dossier.id}`);
+      router.replace(`/source-contact/${dossier.id}`);
     },
   });
 

@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ModuleScreen } from "../../components/ModuleScreen";
 import {
@@ -20,6 +21,7 @@ import {
   listMeetings,
   updateMeeting,
 } from "../../lib/api";
+import { useScaLayout } from "../../lib/layout";
 import { t } from "../../lib/strings";
 import { color } from "../../lib/theme";
 import type { ScaMeeting, ScaMeetingStatus } from "../../lib/types";
@@ -37,12 +39,32 @@ const emptyForm = () => ({
 
 export default function MeetingsScreen() {
   const qc = useQueryClient();
+  const router = useRouter();
+  const { tablet } = useScaLayout();
   const [filter, setFilter] = useState<Filter>("upcoming");
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ScaMeeting | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [formError, setFormError] = useState<string | null>(null);
   const people = useQuery({ queryKey: ["sca-people"], queryFn: () => listDossiers("smart") });
   const q = useQuery({ queryKey: ["sca-meetings", filter], queryFn: () => listMeetings({ filter }) });
+  const allMeetings = useQuery({ queryKey: ["sca-meetings", "all"], queryFn: () => listMeetings({ filter: "all" }) });
+
+  const prepPerson = useMemo(
+    () => (people.data ?? []).find((p) => p.id === form.dossierId) ?? null,
+    [people.data, form.dossierId],
+  );
+  const pastWithPerson = useMemo(() => {
+    if (!form.dossierId) return [];
+    return (allMeetings.data ?? [])
+      .filter((m) => m.dossierId === form.dossierId && m.id !== editing?.id)
+      .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
+      .slice(0, 3);
+  }, [allMeetings.data, form.dossierId, editing?.id]);
+  const counselHint =
+    prepPerson?.fields.find((f) => f.key === "counsel")?.value ||
+    prepPerson?.fields.find((f) => f.key === "counsel_ask")?.value ||
+    "";
 
   const invalidate = async () => {
     await Promise.all([
@@ -53,6 +75,7 @@ export default function MeetingsScreen() {
 
   const save = useMutation({
     mutationFn: async () => {
+      if (!form.dossierId) throw new Error(t.meetingPersonRequired);
       const payload = {
         title: form.title,
         location: form.location,
@@ -68,8 +91,10 @@ export default function MeetingsScreen() {
       setOpen(false);
       setEditing(null);
       setForm(emptyForm());
+      setFormError(null);
       await invalidate();
     },
+    onError: (err: Error) => setFormError(err.message),
   });
 
   const remove = useMutation({
@@ -94,6 +119,7 @@ export default function MeetingsScreen() {
   function openCreate() {
     setEditing(null);
     setForm(emptyForm());
+    setFormError(null);
     setOpen(true);
   }
 
@@ -107,6 +133,7 @@ export default function MeetingsScreen() {
       dossierId: item.dossierId,
       status: item.status,
     });
+    setFormError(null);
     setOpen(true);
   }
 
@@ -144,7 +171,7 @@ export default function MeetingsScreen() {
           <FlatList
             data={q.data ?? []}
             keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.list}
+            contentContainerStyle={[styles.list, tablet && styles.listTablet]}
             ListEmptyComponent={
               <View style={styles.center}>
                 <Text style={styles.emptyTitle}>{t.meetingsEmpty}</Text>
@@ -170,7 +197,48 @@ export default function MeetingsScreen() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <ScrollView keyboardShouldPersistTaps="handled">
-              <Text style={styles.modalTitle}>{editing ? t.meetingEdit : t.meetingAdd}</Text>
+              <Text style={styles.modalTitle}>{editing ? "Chuẩn bị buổi gặp" : t.meetingAdd}</Text>
+
+              {editing && prepPerson ? (
+                <View style={styles.prepBox}>
+                  <Text style={styles.prepTitle}>{prepPerson.displayName}</Text>
+                  <Text style={styles.prepMeta}>
+                    {[
+                      prepPerson.fields.find((f) => f.key === "title")?.value,
+                      prepPerson.fields.find((f) => f.key === "company")?.value,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "Smart Contact"}
+                  </Text>
+                  {counselHint ? (
+                    <Text style={styles.prepCounsel}>Gợi ý: {counselHint}</Text>
+                  ) : (
+                    <Text style={styles.prepCounsel}>Chưa có gợi ý Quân sư — mở hồ sơ để bổ sung.</Text>
+                  )}
+                  {pastWithPerson.length > 0 ? (
+                    <View style={{ marginTop: 8, gap: 4 }}>
+                      <Text style={styles.fieldLabel}>Lần gặp trước</Text>
+                      {pastWithPerson.map((m) => (
+                        <Text key={m.id} style={styles.prepPast}>
+                          {new Date(m.startsAt).toLocaleDateString("vi-VN")} · {m.title || "Cuộc hẹn"}
+                        </Text>
+                      ))}
+                    </View>
+                  ) : (
+                    <Text style={styles.prepPast}>Chưa có lịch sử gặp trước.</Text>
+                  )}
+                  <Pressable
+                    style={styles.prepOpen}
+                    onPress={() => {
+                      setOpen(false);
+                      router.push(`/person/${prepPerson.id}`);
+                    }}
+                  >
+                    <Text style={styles.link}>{t.meetingOpenSmart}</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+
               <TextInput
                 value={form.title}
                 onChangeText={(title) => setForm((c) => ({ ...c, title }))}
@@ -203,30 +271,27 @@ export default function MeetingsScreen() {
 
               <Text style={styles.fieldLabel}>{t.meetingPerson}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.peopleRow}>
-                <Pressable
-                  style={[styles.personChip, !form.dossierId && styles.personChipActive]}
-                  onPress={() => setForm((c) => ({ ...c, dossierId: null }))}
-                >
-                  <Text style={[styles.personChipText, !form.dossierId && styles.personChipTextActive]}>
-                    {t.meetingNoPerson}
-                  </Text>
-                </Pressable>
-                {(people.data ?? []).map((person) => {
-                  const active = form.dossierId === person.id;
-                  return (
-                    <Pressable
-                      key={person.id}
-                      style={[styles.personChip, active && styles.personChipActive]}
-                      onPress={() => setForm((c) => ({ ...c, dossierId: person.id, title: c.title || person.displayName }))}
-                    >
-                      <Text style={[styles.personChipText, active && styles.personChipTextActive]} numberOfLines={1}>
-                        {person.displayName}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                {(people.data ?? []).length === 0 ? (
+                  <Text style={styles.meta}>{t.messagesNoPeers}</Text>
+                ) : (
+                  (people.data ?? []).map((person) => {
+                    const active = form.dossierId === person.id;
+                    return (
+                      <Pressable
+                        key={person.id}
+                        style={[styles.personChip, active && styles.personChipActive]}
+                        onPress={() =>
+                          setForm((c) => ({ ...c, dossierId: person.id, title: c.title || person.displayName }))
+                        }
+                      >
+                        <Text style={[styles.personChipText, active && styles.personChipTextActive]} numberOfLines={1}>
+                          {person.displayName}
+                        </Text>
+                      </Pressable>
+                    );
+                  })
+                )}
               </ScrollView>
-
               <Text style={styles.fieldLabel}>{t.meetingStatus}</Text>
               <View style={styles.statusRow}>
                 {(
@@ -266,7 +331,7 @@ export default function MeetingsScreen() {
                   </Pressable>
                 </View>
               </View>
-              {save.isError ? <Text style={styles.err}>{save.error.message}</Text> : null}
+              {formError ? <Text style={styles.err}>{formError}</Text> : null}
               {remove.isError ? <Text style={styles.err}>{remove.error.message}</Text> : null}
             </ScrollView>
           </View>
@@ -291,6 +356,22 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.white },
   center: { padding: 28, alignItems: "center", gap: 8 },
   list: { padding: 12, gap: 10, flexGrow: 1 },
+  listTablet: { paddingHorizontal: 20, maxWidth: 720, alignSelf: "center", width: "100%" },
+  link: { fontSize: 13, fontWeight: "700", color: color.leaf },
+  prepBox: {
+    borderWidth: 1,
+    borderColor: color.leafBorder,
+    backgroundColor: color.leafSofter,
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 12,
+    gap: 4,
+  },
+  prepTitle: { fontSize: 16, fontWeight: "800", color: color.leafText },
+  prepMeta: { fontSize: 12, color: color.muted },
+  prepCounsel: { marginTop: 6, fontSize: 13, color: color.text, lineHeight: 18 },
+  prepPast: { fontSize: 12, color: color.slate600 },
+  prepOpen: { marginTop: 8 },
   filters: { flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 },
   chip: {
     borderRadius: 999,

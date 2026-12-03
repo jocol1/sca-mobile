@@ -1,37 +1,113 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, MoreHorizontal, Search, SendHorizontal, Trash2, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ModuleScreen } from "../../components/ModuleScreen";
 import {
-  createThread,
   deleteThread,
   listDossiers,
   listMessages,
   listThreads,
+  openDmForDossier,
   sendMessage,
 } from "../../lib/api";
+import { useScaLayout } from "../../lib/layout";
+import { initialsOf } from "../../lib/person";
+import {
+  filterByQuery,
+  peersWithoutThread,
+  smartDmThreads,
+  smartPeersOf,
+  type SmartDmPeer,
+} from "../../lib/smartMessages";
 import { t } from "../../lib/strings";
 import { color } from "../../lib/theme";
-import type { ScaMessageDirection } from "../../lib/types";
+import type { ScaMessageDirection, ScaThread } from "../../lib/types";
+
+/** Zalo messenger look — chỉ màn Tin nhắn. */
+const zalo = {
+  blue: "#0068FF",
+  chatBg: "#E8EBF0",
+  searchBg: "#F0F2F5",
+  headerBorder: "#E5E7EB",
+  time: "#8B95A5",
+  preview: "#758195",
+  name: "#0A1628",
+};
+
+const AVATAR_TONES = [
+  { bg: "#DBEAFE", fg: "#1D4ED8" },
+  { bg: "#D1FAE5", fg: "#047857" },
+  { bg: "#FEF3C7", fg: "#B45309" },
+  { bg: "#E0E7FF", fg: "#4338CA" },
+  { bg: "#FCE7F3", fg: "#BE185D" },
+] as const;
+
+function toneOf(name: string) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return AVATAR_TONES[hash % AVATAR_TONES.length];
+}
+
+function threadName(row: ScaThread) {
+  return row.dossierName || row.title || "Hội thoại";
+}
+
+function formatListTime(iso: string | null | undefined) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startThat = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const dayDiff = Math.round((startToday - startThat) / 86400000);
+  if (dayDiff === 0) return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+  if (dayDiff === 1) return "Hôm qua";
+  if (dayDiff < 7) return d.toLocaleDateString("vi-VN", { weekday: "short" });
+  return d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+}
+
+function formatBubbleTime(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+}
+
+function Avatar({ name, size = 48 }: { name: string; size?: number }) {
+  const tone = toneOf(name || "?");
+  return (
+    <View
+      style={[
+        styles.avatar,
+        { width: size, height: size, borderRadius: size / 2, backgroundColor: tone.bg },
+      ]}
+    >
+      <Text style={[styles.avatarText, { color: tone.fg, fontSize: size * 0.34 }]}>
+        {initialsOf(name || "?")}
+      </Text>
+    </View>
+  );
+}
 
 export default function MessagesScreen() {
   const qc = useQueryClient();
+  const { ipad } = useScaLayout();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [query, setQuery] = useState("");
   const [direction, setDirection] = useState<ScaMessageDirection>("out");
-  const [createOpen, setCreateOpen] = useState(false);
-  const [pickedDossierId, setPickedDossierId] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const people = useQuery({ queryKey: ["sca-people"], queryFn: () => listDossiers("smart") });
   const threads = useQuery({ queryKey: ["sca-threads"], queryFn: listThreads });
@@ -41,20 +117,24 @@ export default function MessagesScreen() {
     enabled: Boolean(activeId),
   });
 
+  const peers = useMemo(() => smartPeersOf(people.data ?? []), [people.data]);
+  const smartIds = useMemo(() => new Set(peers.map((p) => p.dossierId)), [peers]);
+  const rooms = useMemo(() => smartDmThreads(threads.data ?? [], smartIds), [threads.data, smartIds]);
+  const fresh = useMemo(() => peersWithoutThread(peers, rooms), [peers, rooms]);
+
+  const listedRooms = useMemo(() => filterByQuery(rooms, query, threadName), [rooms, query]);
+  const listedFresh = useMemo(() => filterByQuery(fresh, query, (p) => p.name), [fresh, query]);
+
   const activeThread = useMemo(
-    () => (threads.data ?? []).find((row) => row.id === activeId) ?? null,
-    [threads.data, activeId],
+    () => rooms.find((row) => row.id === activeId) ?? (threads.data ?? []).find((row) => row.id === activeId) ?? null,
+    [rooms, threads.data, activeId],
   );
 
-  const create = useMutation({
-    mutationFn: async () => {
-      const person = (people.data ?? []).find((row) => row.id === pickedDossierId);
-      const title = person?.displayName || `Hội thoại ${new Date().toLocaleDateString("vi-VN")}`;
-      return createThread({ title, dossierId: pickedDossierId });
-    },
+  const chatRows = useMemo(() => [...(messages.data ?? [])].reverse(), [messages.data]);
+
+  const openPeer = useMutation({
+    mutationFn: (peer: SmartDmPeer) => openDmForDossier({ dossierId: peer.dossierId, title: peer.name }),
     onSuccess: async (thread) => {
-      setCreateOpen(false);
-      setPickedDossierId(null);
       setActiveId(thread.id);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["sca-threads"] }),
@@ -77,7 +157,9 @@ export default function MessagesScreen() {
   const remove = useMutation({
     mutationFn: () => deleteThread(activeId!),
     onSuccess: async () => {
+      setMenuOpen(false);
       setActiveId(null);
+      setDraft("");
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["sca-threads"] }),
         qc.invalidateQueries({ queryKey: ["sca-dashboard"] }),
@@ -85,251 +167,437 @@ export default function MessagesScreen() {
     },
   });
 
-  return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <ModuleScreen
-        title={t.messagesTitle}
-        subtitle={t.messagesSubtitle}
-        action={
-          <Pressable style={styles.add} onPress={() => setCreateOpen(true)}>
-            <Text style={styles.addText}>{t.messageAdd}</Text>
+  const showList = ipad || !activeId;
+  const showChat = Boolean(activeId) || ipad;
+
+  const listPane = (
+    <View style={[styles.listPane, ipad && styles.listPaneTablet]}>
+      <View style={styles.listHeader}>
+        <Text style={styles.listTitle}>{t.messagesTitle}</Text>
+        <Text style={styles.listHint}>{t.messagesHint}</Text>
+      </View>
+
+      <View style={styles.searchWrap}>
+        <Search size={16} color={zalo.time} strokeWidth={2.2} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t.messagesSearch}
+          placeholderTextColor={zalo.time}
+          style={styles.searchInput}
+        />
+        {query ? (
+          <Pressable onPress={() => setQuery("")} hitSlop={8}>
+            <X size={16} color={zalo.time} />
           </Pressable>
-        }
-      >
-        <View style={styles.split}>
-          <View style={styles.sidebar}>
-            {threads.isLoading ? (
-              <ActivityIndicator color={color.leaf} style={{ marginTop: 24 }} />
-            ) : (
-              <FlatList
-                data={threads.data ?? []}
-                keyExtractor={(item) => item.id}
-                ListEmptyComponent={
-                  <View style={styles.center}>
-                    <Text style={styles.emptyTitle}>{t.messagesEmpty}</Text>
-                    <Text style={styles.emptyHint}>{t.messagesEmptyHint}</Text>
-                  </View>
-                }
-                renderItem={({ item }) => {
-                  const active = item.id === activeId;
-                  return (
-                    <Pressable
-                      onPress={() => setActiveId(item.id)}
-                      style={[styles.thread, active && styles.threadActive]}
-                    >
-                      <Text style={[styles.threadTitle, active && styles.threadTitleActive]} numberOfLines={1}>
-                        {item.dossierName || item.title}
-                      </Text>
-                      <Text style={styles.threadMeta} numberOfLines={2}>
-                        {item.preview || new Date(item.updatedAt).toLocaleString("vi-VN")}
-                      </Text>
-                    </Pressable>
-                  );
-                }}
-              />
-            )}
-          </View>
+        ) : null}
+      </View>
 
-          <View style={styles.chat}>
-            {!activeId ? (
-              <View style={styles.center}>
-                <Text style={styles.emptyHint}>{t.messagesEmptyHint}</Text>
-              </View>
-            ) : (
-              <>
-                <View style={styles.chatHead}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.chatTitle}>{activeThread?.dossierName || activeThread?.title}</Text>
-                    {activeThread?.dossierName ? (
-                      <Text style={styles.chatSub}>{activeThread.title}</Text>
-                    ) : null}
-                  </View>
-                  <Pressable onPress={() => remove.mutate()} disabled={remove.isPending}>
-                    <Text style={styles.delete}>{t.messageDeleteThread}</Text>
-                  </Pressable>
-                </View>
-                <FlatList
-                  data={messages.data ?? []}
-                  keyExtractor={(item) => item.id}
-                  contentContainerStyle={{ padding: 12, gap: 8 }}
-                  renderItem={({ item }) => {
-                    const mine = item.direction !== "in";
-                    return (
-                      <View style={[styles.bubble, mine ? styles.bubbleOut : styles.bubbleIn]}>
-                        <Text style={[styles.bubbleText, mine && styles.bubbleTextOut]}>{item.body}</Text>
-                        <Text style={[styles.bubbleMeta, mine && styles.bubbleMetaOut]}>
-                          {new Date(item.createdAt).toLocaleTimeString("vi-VN")}
-                        </Text>
-                      </View>
-                    );
-                  }}
-                />
-                <View style={styles.dirRow}>
-                  <Pressable
-                    style={[styles.dirChip, direction === "out" && styles.dirChipActive]}
-                    onPress={() => setDirection("out")}
-                  >
-                    <Text style={[styles.dirText, direction === "out" && styles.dirTextActive]}>{t.messageAsMe}</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.dirChip, direction === "in" && styles.dirChipActive]}
-                    onPress={() => setDirection("in")}
-                  >
-                    <Text style={[styles.dirText, direction === "in" && styles.dirTextActive]}>{t.messageAsThem}</Text>
-                  </Pressable>
-                </View>
-                <View style={styles.composer}>
-                  <TextInput
-                    value={draft}
-                    onChangeText={setDraft}
-                    placeholder={t.messagePlaceholder}
-                    placeholderTextColor={color.faint}
-                    style={styles.input}
-                  />
-                  <Pressable
-                    style={styles.send}
-                    disabled={send.isPending || !draft.trim()}
-                    onPress={() => send.mutate()}
-                  >
-                    <Text style={styles.sendText}>{t.messageSend}</Text>
-                  </Pressable>
-                </View>
-              </>
-            )}
-          </View>
+      {threads.isLoading || people.isLoading ? (
+        <View style={styles.centerFlex}>
+          <ActivityIndicator color={zalo.blue} />
         </View>
-      </ModuleScreen>
-
-      <Modal visible={createOpen} transparent animationType="fade" onRequestClose={() => setCreateOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>{t.messageAdd}</Text>
-            <Text style={styles.fieldLabel}>{t.messagePickPerson}</Text>
-            <ScrollView style={{ maxHeight: 280 }}>
-              <Pressable
-                style={[styles.personRow, !pickedDossierId && styles.personRowActive]}
-                onPress={() => setPickedDossierId(null)}
-              >
-                <Text style={styles.personRowText}>{t.meetingNoPerson}</Text>
-              </Pressable>
-              {(people.data ?? []).map((person) => {
-                const active = pickedDossierId === person.id;
-                return (
-                  <Pressable
-                    key={person.id}
-                    style={[styles.personRow, active && styles.personRowActive]}
-                    onPress={() => setPickedDossierId(person.id)}
-                  >
-                    <Text style={styles.personRowText}>{person.displayName}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            <View style={styles.modalActions}>
-              <Pressable onPress={() => setCreateOpen(false)}>
-                <Text style={styles.secondaryText}>{t.close}</Text>
-              </Pressable>
-              <Pressable style={styles.add} onPress={() => create.mutate()} disabled={create.isPending}>
-                <Text style={styles.addText}>{create.isPending ? t.saving : t.save}</Text>
-              </Pressable>
+      ) : threads.isError || people.isError ? (
+        <View style={styles.center}>
+          <Text style={styles.emptyTitle}>Không tải được tin nhắn</Text>
+          <Pressable
+            style={styles.retryBtn}
+            onPress={() => {
+              void threads.refetch();
+              void people.refetch();
+            }}
+          >
+            <Text style={styles.retryText}>{t.messageRetry}</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <FlatList
+          data={[
+            ...listedRooms.map((row) => ({ kind: "room" as const, row })),
+            ...listedFresh.map((peer) => ({ kind: "peer" as const, peer })),
+          ]}
+          keyExtractor={(item) => (item.kind === "room" ? `r-${item.row.id}` : `p-${item.peer.dossierId}`)}
+          contentContainerStyle={
+            listedRooms.length === 0 && listedFresh.length === 0 ? styles.listEmptyPad : undefined
+          }
+          ListEmptyComponent={
+            <View style={styles.center}>
+              <Text style={styles.emptyTitle}>
+                {peers.length === 0 ? t.messagesNoPeers : t.messagesEmpty}
+              </Text>
+              <Text style={styles.emptyHint}>
+                {peers.length === 0
+                  ? "Thêm người ở tab Smart Contact rồi quay lại đây."
+                  : t.messagesEmptyHint}
+              </Text>
             </View>
-            {create.isError ? <Text style={styles.err}>{create.error.message}</Text> : null}
+          }
+          renderItem={({ item }) => {
+            if (item.kind === "room") {
+              const name = threadName(item.row);
+              const active = item.row.id === activeId;
+              return (
+                <Pressable
+                  onPress={() => setActiveId(item.row.id)}
+                  style={({ pressed }) => [styles.row, active && styles.rowActive, pressed && styles.rowPressed]}
+                >
+                  <Avatar name={name} />
+                  <View style={styles.rowBody}>
+                    <View style={styles.rowTop}>
+                      <Text style={styles.rowName} numberOfLines={1}>
+                        {name}
+                      </Text>
+                      <Text style={styles.rowTime}>{formatListTime(item.row.lastAt || item.row.updatedAt)}</Text>
+                    </View>
+                    <Text style={styles.rowPreview} numberOfLines={1}>
+                      {item.row.preview || "Chưa có tin nhắn"}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            }
+            const peer = item.peer;
+            return (
+              <Pressable
+                onPress={() => openPeer.mutate(peer)}
+                disabled={openPeer.isPending}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+              >
+                <Avatar name={peer.name} />
+                <View style={styles.rowBody}>
+                  <Text style={styles.rowName} numberOfLines={1}>
+                    {peer.name}
+                  </Text>
+                  <Text style={styles.startHint}>{t.messagesStart}</Text>
+                </View>
+              </Pressable>
+            );
+          }}
+        />
+      )}
+    </View>
+  );
+
+  const chatPane = !activeId ? (
+    ipad ? (
+      <View style={styles.chatEmpty}>
+        <Text style={styles.emptyHint}>{t.messagesPick}</Text>
+      </View>
+    ) : null
+  ) : (
+    <View style={styles.chatPane}>
+      <View style={styles.chatHeader}>
+        {!ipad ? (
+          <Pressable
+            onPress={() => {
+              setActiveId(null);
+              setDraft("");
+              setMenuOpen(false);
+            }}
+            hitSlop={10}
+            style={styles.iconBtn}
+            accessibilityLabel="Quay lại"
+          >
+            <ArrowLeft size={22} color={zalo.blue} strokeWidth={2.25} />
+          </Pressable>
+        ) : (
+          <View style={{ width: 8 }} />
+        )}
+        <Avatar name={activeThread ? threadName(activeThread) : "?"} size={36} />
+        <View style={styles.chatHeaderText}>
+          <Text style={styles.chatName} numberOfLines={1}>
+            {activeThread ? threadName(activeThread) : "…"}
+          </Text>
+          <Text style={styles.chatStatus}>{direction === "out" ? t.messageAsMe : t.messageAsThem}</Text>
+        </View>
+        <Pressable onPress={() => setMenuOpen(true)} hitSlop={10} style={styles.iconBtn}>
+          <MoreHorizontal size={22} color={zalo.name} strokeWidth={2.25} />
+        </Pressable>
+      </View>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        {messages.isLoading ? (
+          <View style={styles.centerFlex}>
+            <ActivityIndicator color={zalo.blue} />
+          </View>
+        ) : messages.isError ? (
+          <View style={styles.centerFlex}>
+            <Text style={styles.emptyHint}>Không tải được tin nhắn.</Text>
+            <Pressable style={styles.retryBtn} onPress={() => void messages.refetch()}>
+              <Text style={styles.retryText}>{t.messageRetry}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <FlatList
+            inverted
+            data={chatRows}
+            keyExtractor={(item) => item.id}
+            style={styles.chatList}
+            contentContainerStyle={styles.chatListContent}
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={
+              <View style={styles.emptyChat}>
+                <Text style={styles.emptyHint}>Gửi tin nhắn đầu tiên</Text>
+              </View>
+            }
+            renderItem={({ item }) => {
+              const mine = item.direction !== "in";
+              return (
+                <View style={[styles.bubbleRow, mine ? styles.bubbleRowOut : styles.bubbleRowIn]}>
+                  <View style={[styles.bubble, mine ? styles.bubbleOut : styles.bubbleIn]}>
+                    <Text style={[styles.bubbleText, mine && styles.bubbleTextOut]}>{item.body}</Text>
+                    <Text style={[styles.bubbleTime, mine && styles.bubbleTimeOut]}>
+                      {formatBubbleTime(item.createdAt)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            }}
+          />
+        )}
+
+        <View style={styles.composerWrap}>
+          <View style={styles.dirToggle}>
+            <Pressable
+              onPress={() => setDirection("out")}
+              style={[styles.dirPill, direction === "out" && styles.dirPillOn]}
+            >
+              <Text style={[styles.dirPillText, direction === "out" && styles.dirPillTextOn]}>{t.messageAsMe}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setDirection("in")}
+              style={[styles.dirPill, direction === "in" && styles.dirPillOn]}
+            >
+              <Text style={[styles.dirPillText, direction === "in" && styles.dirPillTextOn]}>{t.messageAsThem}</Text>
+            </Pressable>
+          </View>
+          <View style={styles.composer}>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              placeholder={t.messagePlaceholder}
+              placeholderTextColor={zalo.time}
+              style={styles.input}
+              multiline
+              maxLength={4000}
+            />
+            <Pressable
+              style={[styles.sendBtn, (!draft.trim() || send.isPending) && styles.sendBtnOff]}
+              disabled={!draft.trim() || send.isPending}
+              onPress={() => send.mutate()}
+              accessibilityLabel={t.messageSend}
+            >
+              <SendHorizontal size={18} color="#fff" strokeWidth={2.4} />
+            </Pressable>
           </View>
         </View>
+      </KeyboardAvoidingView>
+
+      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
+        <Pressable style={styles.menuBackdrop} onPress={() => setMenuOpen(false)}>
+          <View style={styles.menuCard}>
+            <Pressable style={styles.menuRow} onPress={() => remove.mutate()} disabled={remove.isPending}>
+              <Trash2 size={18} color={color.danger} />
+              <Text style={styles.menuDanger}>{t.messageDeleteThread}</Text>
+            </Pressable>
+          </View>
+        </Pressable>
       </Modal>
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+      <View style={[styles.root, ipad && styles.rootSplit]}>
+        {showList ? listPane : null}
+        {showChat ? chatPane : null}
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: color.white },
-  split: { flex: 1, flexDirection: "row" },
-  sidebar: {
-    width: 158,
+  safe: { flex: 1, backgroundColor: "#fff" },
+  root: { flex: 1 },
+  rootSplit: { flexDirection: "row" },
+
+  listPane: { flex: 1, backgroundColor: "#fff" },
+  listPaneTablet: {
+    width: 320,
+    maxWidth: 360,
     borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: color.slate200,
-    backgroundColor: color.slate50,
+    borderRightColor: zalo.headerBorder,
   },
-  chat: { flex: 1 },
-  center: { padding: 20, alignItems: "center", gap: 8 },
-  emptyTitle: { fontSize: 15, fontWeight: "700", color: color.text, textAlign: "center" },
-  emptyHint: { fontSize: 12, color: color.muted, textAlign: "center" },
-  add: { backgroundColor: color.leaf, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
-  addText: { color: color.white, fontWeight: "700", fontSize: 12 },
-  thread: {
-    paddingHorizontal: 10,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: color.slate200,
-  },
-  threadActive: { backgroundColor: color.leafSoft },
-  threadTitle: { fontSize: 13, fontWeight: "700", color: color.text },
-  threadTitleActive: { color: color.leafText },
-  threadMeta: { marginTop: 4, fontSize: 10, color: color.muted },
-  chatHead: {
+  listHeader: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
+  listTitle: { fontSize: 22, fontWeight: "800", color: zalo.name, letterSpacing: -0.3 },
+  listHint: { marginTop: 2, fontSize: 12, color: zalo.preview, lineHeight: 16 },
+
+  searchWrap: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 6,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: Platform.OS === "ios" ? 10 : 6,
+    borderRadius: 12,
+    backgroundColor: zalo.searchBg,
+  },
+  searchInput: { flex: 1, fontSize: 15, color: zalo.name, paddingVertical: 2 },
+
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: color.slate200,
-    backgroundColor: color.leafSofter,
+    borderBottomColor: "#EEF0F3",
   },
-  chatTitle: { fontSize: 14, fontWeight: "800", color: color.leafText },
-  chatSub: { fontSize: 11, color: color.muted, marginTop: 2 },
-  delete: { color: color.danger, fontWeight: "700", fontSize: 11 },
-  bubble: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, maxWidth: "88%" },
-  bubbleOut: { alignSelf: "flex-end", backgroundColor: color.leaf },
-  bubbleIn: { alignSelf: "flex-start", backgroundColor: color.slate100 },
-  bubbleText: { color: color.text, fontSize: 14 },
-  bubbleTextOut: { color: color.white },
-  bubbleMeta: { marginTop: 4, fontSize: 10, color: color.muted },
-  bubbleMetaOut: { color: "rgba(255,255,255,0.8)" },
-  dirRow: { flexDirection: "row", gap: 8, paddingHorizontal: 10, paddingTop: 8 },
-  dirChip: {
+  rowActive: { backgroundColor: "#E8F1FF" },
+  rowPressed: { backgroundColor: "#F5F7FA" },
+  rowBody: { flex: 1, minWidth: 0 },
+  rowTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  rowName: { flex: 1, fontSize: 15, fontWeight: "700", color: zalo.name },
+  rowTime: { fontSize: 11, color: zalo.time },
+  rowPreview: { marginTop: 3, fontSize: 13, color: zalo.preview },
+  startHint: { marginTop: 3, fontSize: 12, fontWeight: "600", color: zalo.blue },
+
+  avatar: { alignItems: "center", justifyContent: "center" },
+  avatarText: { fontWeight: "700" },
+
+  center: { padding: 28, alignItems: "center", gap: 8 },
+  centerFlex: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10 },
+  listEmptyPad: { flexGrow: 1, justifyContent: "center" },
+  emptyTitle: { fontSize: 16, fontWeight: "700", color: zalo.name, textAlign: "center" },
+  emptyHint: { fontSize: 13, color: zalo.preview, textAlign: "center", lineHeight: 18 },
+  retryBtn: {
+    marginTop: 4,
+    backgroundColor: zalo.blue,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: color.slate200,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
-  dirChipActive: { backgroundColor: color.leafSoft, borderColor: color.leafBorderStrong },
-  dirText: { fontSize: 11, fontWeight: "700", color: color.muted },
-  dirTextActive: { color: color.leafText },
+  retryText: { color: "#fff", fontWeight: "700", fontSize: 13 },
+
+  chatPane: { flex: 1, backgroundColor: zalo.chatBg },
+  chatEmpty: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: zalo.chatBg },
+  chatHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    backgroundColor: "#fff",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: zalo.headerBorder,
+  },
+  iconBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  chatHeaderText: { flex: 1, minWidth: 0 },
+  chatName: { fontSize: 16, fontWeight: "700", color: zalo.name },
+  chatStatus: { fontSize: 12, color: zalo.blue, marginTop: 1 },
+
+  chatList: { flex: 1 },
+  chatListContent: { paddingHorizontal: 10, paddingVertical: 12 },
+  emptyChat: { padding: 24, alignItems: "center", transform: [{ scaleY: -1 }] },
+
+  bubbleRow: { marginVertical: 3, maxWidth: "82%" },
+  bubbleRowOut: { alignSelf: "flex-end" },
+  bubbleRowIn: { alignSelf: "flex-start" },
+  bubble: { borderRadius: 16, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6 },
+  bubbleOut: { backgroundColor: zalo.blue, borderBottomRightRadius: 4 },
+  bubbleIn: {
+    backgroundColor: "#fff",
+    borderBottomLeftRadius: 4,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#0A1628",
+        shadowOpacity: 0.06,
+        shadowRadius: 3,
+        shadowOffset: { width: 0, height: 1 },
+      },
+      android: { elevation: 1 },
+    }),
+  },
+  bubbleText: { fontSize: 15, lineHeight: 20, color: zalo.name },
+  bubbleTextOut: { color: "#fff" },
+  bubbleTime: { marginTop: 4, fontSize: 10, color: zalo.time, alignSelf: "flex-end" },
+  bubbleTimeOut: { color: "rgba(255,255,255,0.75)" },
+
+  composerWrap: {
+    backgroundColor: "#fff",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: zalo.headerBorder,
+    paddingBottom: 4,
+  },
+  dirToggle: { flexDirection: "row", gap: 6, paddingHorizontal: 12, paddingTop: 8 },
+  dirPill: {
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: zalo.searchBg,
+  },
+  dirPillOn: { backgroundColor: "#E8F1FF" },
+  dirPillText: { fontSize: 11, fontWeight: "600", color: zalo.preview },
+  dirPillTextOn: { color: zalo.blue },
   composer: {
     flexDirection: "row",
+    alignItems: "flex-end",
     gap: 8,
-    padding: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.slate200,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
   input: {
     flex: 1,
-    borderWidth: 1,
-    borderColor: color.slate200,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    color: color.text,
+    maxHeight: 110,
+    minHeight: 36,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingTop: Platform.OS === "ios" ? 8 : 6,
+    paddingBottom: Platform.OS === "ios" ? 8 : 6,
+    backgroundColor: zalo.searchBg,
+    fontSize: 15,
+    color: zalo.name,
   },
-  send: { backgroundColor: color.leaf, borderRadius: 12, paddingHorizontal: 12, justifyContent: "center" },
-  sendText: { color: color.white, fontWeight: "700" },
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(15,23,42,0.35)", justifyContent: "center", padding: 20 },
-  modalCard: { backgroundColor: color.white, borderRadius: 18, padding: 16, gap: 10 },
-  modalTitle: { fontSize: 18, fontWeight: "800", color: color.leafText },
-  fieldLabel: { fontSize: 12, fontWeight: "700", color: color.muted },
-  personRow: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: color.slate200,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 8,
+  sendBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: zalo.blue,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  personRowActive: { backgroundColor: color.leafSoft, borderColor: color.leafBorderStrong },
-  personRowText: { fontWeight: "600", color: color.text },
-  modalActions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  secondaryText: { color: color.muted, fontWeight: "600" },
-  err: { color: color.danger, fontSize: 12 },
+  sendBtnOff: { backgroundColor: "#A8C7F5" },
+
+  menuBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(10,22,40,0.28)",
+    justifyContent: "flex-start",
+    paddingTop: 56,
+    paddingHorizontal: 16,
+  },
+  menuCard: {
+    alignSelf: "flex-end",
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    minWidth: 200,
+    paddingVertical: 6,
+    ...Platform.select({
+      ios: {
+        shadowColor: "#000",
+        shadowOpacity: 0.12,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 4 },
+      },
+      android: { elevation: 6 },
+    }),
+  },
+  menuRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  menuDanger: { color: color.danger, fontWeight: "600", fontSize: 15 },
 });

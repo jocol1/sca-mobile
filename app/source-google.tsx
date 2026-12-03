@@ -8,11 +8,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { useAuth } from "../lib/auth";
 import { GOOGLE_OAUTH_CLIENT_ID } from "../lib/config";
+import { GOOGLE_CONTACTS_REDIRECT, mapOAuthError } from "../lib/oauth";
 import {
   deleteGoogleAccount,
   listGoogleAccounts,
   syncGoogleContacts,
   upsertGoogleAccount,
+  type GoogleSyncProgress,
 } from "../lib/sourceHub";
 import { t } from "../lib/strings";
 import { color } from "../lib/theme";
@@ -35,62 +37,115 @@ export default function SourceGoogleScreen() {
   const { session } = useAuth();
   const qc = useQueryClient();
   const [status, setStatus] = useState<string | null>(null);
+  const [progress, setProgress] = useState<GoogleSyncProgress | null>(null);
   const accounts = useQuery({ queryKey: ["sca-google"], queryFn: listGoogleAccounts });
 
-  const redirectUri = AuthSession.makeRedirectUri({ scheme: "sca", path: "source-google" });
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
       clientId: GOOGLE_OAUTH_CLIENT_ID,
       scopes: SCOPES,
-      redirectUri,
-      responseType: AuthSession.ResponseType.Token,
-      extraParams: { include_granted_scopes: "true" },
+      redirectUri: GOOGLE_CONTACTS_REDIRECT,
+      responseType: AuthSession.ResponseType.Code,
+      usePKCE: true,
+      extraParams: {
+        include_granted_scopes: "true",
+        prompt: "consent",
+        access_type: "offline",
+      },
     },
     discovery,
   );
 
   useEffect(() => {
-    if (!response || response.type !== "success") {
-      if (response?.type === "error") setStatus(response.error?.message || "Google bị hủy.");
+    if (!response) return;
+    if (response.type !== "success") {
+      if (response.type === "error") setStatus(mapOAuthError(response.error?.message) || "Google bị hủy.");
       return;
     }
-    const accessToken = response.authentication?.accessToken || (response.params as { access_token?: string }).access_token;
-    if (!accessToken) {
-      setStatus("Không nhận được access token Google.");
+    const code = response.params.code;
+    if (!code || !request?.codeVerifier) {
+      // Fallback implicit-style token if provider still returns access_token
+      const accessToken =
+        response.authentication?.accessToken || (response.params as { access_token?: string }).access_token;
+      if (!accessToken) {
+        setStatus(mapOAuthError("unauthorized_client"));
+        return;
+      }
+      void saveToken({
+        accessToken,
+        refreshToken: response.authentication?.refreshToken,
+        expiresIn: Number(response.authentication?.expiresIn || 3600),
+      });
       return;
     }
-    const expiresIn = Number(response.authentication?.expiresIn || response.params.expires_in || 3600);
+
     void (async () => {
       try {
-        setStatus("Đang lưu tài khoản…");
-        const me = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        }).then((r) => r.json());
-        const email = String(me.email || "").trim();
-        if (!email) throw new Error("Google không trả email.");
-        await upsertGoogleAccount({
-          email,
-          accessToken,
-          expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
+        setStatus("Đang đổi mã Google…");
+        const token = await AuthSession.exchangeCodeAsync(
+          {
+            clientId: GOOGLE_OAUTH_CLIENT_ID,
+            code,
+            redirectUri: GOOGLE_CONTACTS_REDIRECT,
+            extraParams: { code_verifier: request.codeVerifier },
+          },
+          discovery,
+        );
+        await saveToken({
+          accessToken: token.accessToken,
+          refreshToken: token.refreshToken,
+          expiresIn: Number(token.expiresIn || 3600),
         });
-        await qc.invalidateQueries({ queryKey: ["sca-google"] });
-        setStatus(`Đã kết nối ${email}`);
       } catch (err) {
-        setStatus(err instanceof Error ? err.message : "Kết nối Google thất bại.");
+        setStatus(err instanceof Error ? err.message : "Đổi mã Google thất bại.");
       }
     })();
-  }, [response, qc]);
+
+    async function saveToken(input: {
+      accessToken: string;
+      refreshToken?: string | null;
+      expiresIn: number;
+    }) {
+      setStatus("Đang lưu tài khoản…");
+      const me = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
+        headers: { Authorization: `Bearer ${input.accessToken}` },
+      }).then((r) => r.json());
+      const email = String(me.email || "").trim();
+      if (!email) throw new Error("Google không trả email.");
+      await upsertGoogleAccount({
+        email,
+        accessToken: input.accessToken,
+        refreshToken: input.refreshToken || undefined,
+        expiresAt: new Date(Date.now() + input.expiresIn * 1000).toISOString(),
+      });
+      await qc.invalidateQueries({ queryKey: ["sca-google"] });
+      setStatus(
+        input.refreshToken
+          ? `Đã kết nối ${email} (có refresh token).`
+          : `Đã kết nối ${email}. Token sẽ hết hạn — kết nối lại khi sync lỗi.`,
+      );
+    }
+  }, [response, request, qc]);
 
   const sync = useMutation({
-    mutationFn: syncGoogleContacts,
-    onSuccess: async (count) => {
-      setStatus(`Đã nhập ${count} liên hệ vào Contact Source.`);
+    mutationFn: (id: string) =>
+      syncGoogleContacts(id, (p) => {
+        setProgress({ ...p });
+      }),
+    onSuccess: async (result) => {
+      setProgress(null);
+      setStatus(
+        `Đã kéo ${result.fetched} liên hệ Google → nhập mới ${result.imported}, bỏ qua trùng/thiếu tên ${result.skipped}.`,
+      );
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["sca-sources"] }),
         qc.invalidateQueries({ queryKey: ["sca-dashboard"] }),
       ]);
     },
-    onError: (err) => setStatus(err instanceof Error ? err.message : "Đồng bộ lỗi."),
+    onError: (err) => {
+      setProgress(null);
+      setStatus(err instanceof Error ? err.message : "Đồng bộ lỗi.");
+    },
   });
 
   const disconnect = useMutation({
@@ -102,6 +157,12 @@ export default function SourceGoogleScreen() {
   });
 
   if (!session) return <Redirect href="/login" />;
+
+  const progressLabel = progress
+    ? progress.phase === "fetch"
+      ? `Đang tải từ Google… ${progress.done}`
+      : `Đang nhập Source… ${progress.done}/${progress.total || "?"}`
+    : null;
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -136,15 +197,22 @@ export default function SourceGoogleScreen() {
                 disabled={sync.isPending}
                 onPress={() => {
                   setStatus(null);
+                  setProgress(null);
                   sync.mutate(acc.id);
                 }}
               >
                 <Text style={styles.leafText}>{sync.isPending ? "Đang đồng bộ…" : t.sourceGoogleSync}</Text>
               </Pressable>
-              <Pressable onPress={() => disconnect.mutate(acc.id)}>
+              <Pressable onPress={() => disconnect.mutate(acc.id)} disabled={sync.isPending}>
                 <Text style={styles.danger}>{t.sourceGoogleDisconnect}</Text>
               </Pressable>
             </View>
+            {progressLabel && sync.isPending ? (
+              <View style={styles.progressBox}>
+                <ActivityIndicator size="small" color={color.leaf} />
+                <Text style={styles.progressText}>{progressLabel}</Text>
+              </View>
+            ) : null}
           </View>
         ))}
 
@@ -189,4 +257,6 @@ const styles = StyleSheet.create({
   leafText: { color: color.leaf, fontWeight: "700", fontSize: 13 },
   danger: { color: color.danger, fontWeight: "600" },
   status: { marginTop: 8, color: color.slate700, lineHeight: 20 },
+  progressBox: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
+  progressText: { fontSize: 13, color: color.muted },
 });

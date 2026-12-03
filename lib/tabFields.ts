@@ -1,8 +1,9 @@
 import type { ScaDossier, ScaTabId } from "./types";
 import { SCA_CARD_KEYS, SCA_WIDE_KEYS } from "./types";
 
+/** 8 mục hồ sơ — key theo brief CRM SCA (đủ để đếm progress + render empty). */
 export const TAB_KEYS: Record<ScaTabId, string[]> = {
-  profile: [...SCA_CARD_KEYS, "position", ...SCA_WIDE_KEYS, "personal_note"],
+  profile: [...SCA_CARD_KEYS, "position", ...SCA_WIDE_KEYS, "strength", "risk", "personal_note"],
   personality: [
     "communication",
     "personality",

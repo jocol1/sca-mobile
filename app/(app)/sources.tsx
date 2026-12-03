@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -14,47 +15,133 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ScanLine, Search, UserPlus, X } from "lucide-react-native";
 import { ActionItem, ActionSheet } from "../../components/ActionSheet";
 import { ContactListRow } from "../../components/ContactListRow";
+import { ConvertToSmartSheet } from "../../components/ConvertToSmartSheet";
 import { DirectoryAddMenu } from "../../components/DirectoryAddMenu";
+import { DuplicateReviewSheet } from "../../components/DuplicateReviewSheet";
 import { listDossiers, setDossierStage } from "../../lib/api";
+import { useScaLayout } from "../../lib/layout";
 import { dossierHeadline, dossierMatchesQuery } from "../../lib/person";
 import { t } from "../../lib/strings";
 import { color, space } from "../../lib/theme";
 import type { ScaDossier } from "../../lib/types";
 
-/** Contact Source = Danh bạ trên web (/smart-contact/contacts). */
+type Workspace = "all" | "smart";
+type PromoteResult = { id: string; ok: boolean; error?: string };
+
+/** Contact Source — parity CRM directory list + promote wizard. */
 export default function SourcesScreen() {
   const router = useRouter();
+  const { tablet } = useScaLayout();
   const qc = useQueryClient();
   const [query, setQuery] = useState("");
+  const [workspace, setWorkspace] = useState<Workspace>("all");
   const [menu, setMenu] = useState<ScaDossier | null>(null);
-  const q = useQuery({ queryKey: ["sca-sources"], queryFn: () => listDossiers("source") });
-  const promote = useMutation({
-    mutationFn: (id: string) => setDossierStage(id, "smart"),
-    onSuccess: async () => {
-      setMenu(null);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["sca-sources"] }),
-        qc.invalidateQueries({ queryKey: ["sca-people"] }),
-        qc.invalidateQueries({ queryKey: ["sca-dashboard"] }),
-      ]);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [promoteOpen, setPromoteOpen] = useState(false);
+  const [promoteRows, setPromoteRows] = useState<ScaDossier[]>([]);
+  const [promoteResults, setPromoteResults] = useState<PromoteResult[] | null>(null);
+  const [dupOpen, setDupOpen] = useState(false);
+
+  const sourceQ = useQuery({ queryKey: ["sca-sources"], queryFn: () => listDossiers("source") });
+  const smartQ = useQuery({ queryKey: ["sca-people"], queryFn: () => listDossiers("smart") });
+
+  const sourceRows = sourceQ.data ?? [];
+  const smartRows = smartQ.data ?? [];
+  const allDossiers = useMemo(() => [...sourceRows, ...smartRows], [sourceRows, smartRows]);
+  const base = workspace === "smart" ? smartRows : sourceRows;
+
+  const visible = useMemo(
+    () => base.filter((row) => dossierMatchesQuery(row, query)),
+    [base, query],
+  );
+
+  const loading = sourceQ.isLoading || smartQ.isLoading;
+  const empty = !loading && base.length === 0;
+
+  async function invalidateAll() {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["sca-sources"] }),
+      qc.invalidateQueries({ queryKey: ["sca-people"] }),
+      qc.invalidateQueries({ queryKey: ["sca-dashboard"] }),
+    ]);
+  }
+
+  const promoteRun = useMutation({
+    mutationFn: async (rows: ScaDossier[]) => {
+      const out: PromoteResult[] = [];
+      for (const row of rows) {
+        try {
+          await setDossierStage(row.id, "smart");
+          out.push({ id: row.id, ok: true });
+        } catch (err) {
+          out.push({ id: row.id, ok: false, error: err instanceof Error ? err.message : "Lỗi" });
+        }
+      }
+      return out;
+    },
+    onSuccess: async (results) => {
+      setPromoteResults(results);
+      setSelectMode(false);
+      setSelected(new Set());
+      await invalidateAll();
     },
   });
 
-  const visible = useMemo(() => {
-    const rows = q.data ?? [];
-    return rows.filter((row) => dossierMatchesQuery(row, query));
-  }, [q.data, query]);
+  const demote = useMutation({
+    mutationFn: (id: string) => setDossierStage(id, "source"),
+    onSuccess: async () => {
+      setMenu(null);
+      await invalidateAll();
+    },
+  });
 
-  const empty = !q.isLoading && (q.data?.length ?? 0) === 0;
+  function openPromote(rows: ScaDossier[]) {
+    setPromoteRows(rows);
+    setPromoteResults(null);
+    setPromoteOpen(true);
+    setMenu(null);
+  }
+
+  function confirmDemote(row: ScaDossier) {
+    Alert.alert(t.demoteSource, "Hồ sơ sẽ về Danh bạ thô (Source). Không xóa dữ liệu.", [
+      { text: t.close, style: "cancel" },
+      {
+        text: t.demoteSource,
+        style: "destructive",
+        onPress: () => demote.mutate(row.id),
+      },
+    ]);
+  }
+
+  function toggleSelect(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <View style={styles.header}>
+      <View style={[styles.header, tablet && styles.headerTablet]}>
         <View style={styles.titleRow}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, tablet && styles.titleTablet]} numberOfLines={1}>
             {t.directoryTitle}
           </Text>
-          <DirectoryAddMenu stage="source" />
+          {workspace === "all" ? (
+            <Pressable
+              onPress={() => {
+                setSelectMode((v) => !v);
+                setSelected(new Set());
+              }}
+              style={styles.selectBtn}
+            >
+              <Text style={styles.selectBtnText}>{selectMode ? "Xong" : "Chọn"}</Text>
+            </Pressable>
+          ) : null}
+          <DirectoryAddMenu stage="source" onScanDup={() => setDupOpen(true)} />
         </View>
 
         <View style={styles.searchWrap}>
@@ -73,9 +160,30 @@ export default function SourcesScreen() {
             </Pressable>
           ) : null}
         </View>
+
+        <View style={styles.chips}>
+          <WorkspaceChip
+            label={`${t.sourcesChipAll} · ${sourceRows.length}`}
+            active={workspace === "all"}
+            onPress={() => {
+              setWorkspace("all");
+              setSelectMode(false);
+              setSelected(new Set());
+            }}
+          />
+          <WorkspaceChip
+            label={`${t.sourcesChipSmart} · ${smartRows.length}`}
+            active={workspace === "smart"}
+            onPress={() => {
+              setWorkspace("smart");
+              setSelectMode(false);
+              setSelected(new Set());
+            }}
+          />
+        </View>
       </View>
 
-      {q.isLoading ? (
+      {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={color.leaf} />
         </View>
@@ -84,7 +192,7 @@ export default function SourcesScreen() {
           style={{ flex: 1 }}
           data={visible}
           keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[styles.list, tablet && styles.listTablet]}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             empty ? (
@@ -118,13 +226,39 @@ export default function SourcesScreen() {
           renderItem={({ item }) => (
             <ContactListRow
               dossier={item}
-              badge="Source"
-              onPress={() => router.push(`/person/${item.id}`)}
+              badge={
+                selectMode && selected.has(item.id)
+                  ? "✓"
+                  : workspace === "smart"
+                    ? t.sourcesChipSmart
+                    : "Source"
+              }
+              onPress={() => {
+                if (selectMode && workspace === "all") {
+                  toggleSelect(item.id);
+                  return;
+                }
+                router.push(
+                  workspace === "smart" ? `/person/${item.id}` : `/source-contact/${item.id}`,
+                );
+              }}
               onLongPress={() => setMenu(item)}
             />
           )}
         />
       )}
+
+      {selectMode && workspace === "all" && selected.size > 0 ? (
+        <View style={styles.selectionBar}>
+          <Text style={styles.selectionCount}>Đã chọn {selected.size}</Text>
+          <Pressable
+            style={styles.selectionCta}
+            onPress={() => openPromote(sourceRows.filter((row) => selected.has(row.id)))}
+          >
+            <Text style={styles.selectionCtaText}>{t.promoteSmart}</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <ActionSheet
         visible={Boolean(menu)}
@@ -134,18 +268,56 @@ export default function SourcesScreen() {
         <ActionItem
           label={t.openContact}
           onPress={() => {
-            if (menu) router.push(`/person/${menu.id}`);
+            if (!menu) return;
+            router.push(
+              workspace === "smart" ? `/person/${menu.id}` : `/source-contact/${menu.id}`,
+            );
             setMenu(null);
           }}
         />
-        <ActionItem
-          label={t.promoteSmart}
-          onPress={() => {
-            if (menu) promote.mutate(menu.id);
-          }}
-        />
+        {workspace === "all" ? (
+          <ActionItem
+            label={t.promoteSmart}
+            onPress={() => {
+              if (menu) openPromote([menu]);
+            }}
+          />
+        ) : (
+          <ActionItem
+            label={t.demoteSource}
+            onPress={() => {
+              if (menu) confirmDemote(menu);
+            }}
+          />
+        )}
       </ActionSheet>
+
+      <ConvertToSmartSheet
+        open={promoteOpen}
+        rows={promoteRows}
+        allDossiers={allDossiers}
+        busy={promoteRun.isPending}
+        results={promoteResults}
+        onClose={() => setPromoteOpen(false)}
+        onConfirm={(rows) => promoteRun.mutate(rows)}
+        onOpenSmart={(id) => router.push(`/person/${id}`)}
+      />
+
+      <DuplicateReviewSheet
+        open={dupOpen}
+        rows={sourceRows}
+        onClose={() => setDupOpen(false)}
+        onChanged={() => void invalidateAll()}
+      />
     </SafeAreaView>
+  );
+}
+
+function WorkspaceChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipOn]}>
+      <Text style={[styles.chipText, active && styles.chipTextOn]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -159,7 +331,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: color.line,
   },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerTablet: { paddingHorizontal: 20 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   title: {
     flex: 1,
     fontSize: 28,
@@ -167,6 +340,16 @@ const styles = StyleSheet.create({
     letterSpacing: -0.6,
     color: "#0f172a",
   },
+  titleTablet: { fontSize: 30 },
+  selectBtn: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: color.leafBorderStrong,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: color.leafSoft,
+  },
+  selectBtnText: { fontSize: 13, fontWeight: "700", color: color.leafText },
   searchWrap: { position: "relative" },
   searchIcon: { position: "absolute", left: 12, top: 12, zIndex: 1 },
   search: {
@@ -189,7 +372,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: color.slate200,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: color.white,
+  },
+  chipOn: { backgroundColor: color.leafSoft, borderColor: color.leafBorderStrong },
+  chipText: { fontSize: 13, fontWeight: "600", color: color.muted },
+  chipTextOn: { color: color.leafText },
   list: { paddingHorizontal: 12, paddingBottom: space.listBottom, flexGrow: 1 },
+  listTablet: { paddingHorizontal: 16, maxWidth: 900, alignSelf: "center", width: "100%" },
   center: { flex: 1, padding: 28, alignItems: "center", justifyContent: "center", gap: 8 },
   emptyCard: {
     marginTop: 24,
@@ -209,7 +405,7 @@ const styles = StyleSheet.create({
   primaryBtn: {
     minHeight: 40,
     borderRadius: 12,
-    backgroundColor: "#059669",
+    backgroundColor: color.leaf,
     paddingHorizontal: 16,
     flexDirection: "row",
     alignItems: "center",
@@ -228,4 +424,25 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   secondaryText: { color: color.slate700, fontWeight: "500", fontSize: 14 },
+  selectionBar: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    bottom: 88,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: color.leafText,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  selectionCount: { flex: 1, color: color.white, fontWeight: "700" },
+  selectionCta: {
+    backgroundColor: color.white,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  selectionCtaText: { color: color.leafText, fontWeight: "800", fontSize: 12 },
 });

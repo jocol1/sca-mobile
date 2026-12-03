@@ -59,6 +59,9 @@ export function PeopleList() {
           <Pressable onPress={() => setAccountOpen(true)} accessibilityLabel={t.account} style={styles.ghostBtn}>
             <MoreHorizontal size={18} color={color.slate700} />
           </Pressable>
+          <Pressable onPress={() => router.push("/power-map")} style={styles.mapBtn} accessibilityLabel="Bản đồ quan hệ">
+            <Text style={styles.mapText}>Map</Text>
+          </Pressable>
           <DirectoryAddMenu stage="smart" />
         </View>
         <View style={styles.searchWrap}>
@@ -218,6 +221,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  mapBtn: {
+    height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: color.leafBorder,
+    backgroundColor: color.leafSofter,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  mapText: { fontSize: 12, fontWeight: "800", color: color.leafText },
   searchWrap: { position: "relative" },
   searchIcon: { position: "absolute", left: 12, top: 12, zIndex: 1 },
   search: {

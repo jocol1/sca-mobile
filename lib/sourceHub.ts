@@ -1,7 +1,17 @@
 import { supabase } from "./supabase";
-import { extractFields, saveDossier } from "./api";
+import { extractFields, listDossiers, saveDossier } from "./api";
+import {
+  IMPORT_FIELD_LABELS,
+  parseCsvPreview,
+  splitCsvLine,
+  type CsvPreview,
+  type ImportFieldKey,
+} from "./csvImport";
 import { fieldsFromValues, hasRequiredIdentity } from "./person";
 import type { ScaDossier, ScaDraftField, ScaSavedField } from "./types";
+
+export { IMPORT_FIELD_LABELS, parseCsvPreview };
+export type { CsvPreview, ImportFieldKey };
 
 export type ScaNote = {
   id: string;
@@ -151,7 +161,12 @@ export async function deleteGoogleAccount(id: string): Promise<void> {
   if (error) throw new Error("Không ngắt được Google.");
 }
 
-export async function syncGoogleContacts(accountId: string): Promise<number> {
+export type GoogleSyncProgress = { phase: "fetch" | "import"; done: number; total: number };
+
+export async function syncGoogleContacts(
+  accountId: string,
+  onProgress?: (p: GoogleSyncProgress) => void,
+): Promise<{ imported: number; skipped: number; fetched: number }> {
   const { data: acc, error } = await supabase
     .from("sca_google_accounts")
     .select("access_token, refresh_token, email")
@@ -160,16 +175,16 @@ export async function syncGoogleContacts(accountId: string): Promise<number> {
   if (error || !acc?.access_token) throw new Error("Không có token Google.");
 
   let token = String(acc.access_token);
-  const people = await fetchGoogleConnections(token);
+  let people = await fetchGoogleConnections(token, (done) => onProgress?.({ phase: "fetch", done, total: 0 }));
   if (people === "unauthorized" && acc.refresh_token) {
     token = await refreshGoogleAccessToken(String(acc.refresh_token));
     await supabase.from("sca_google_accounts").update({ access_token: token }).eq("id", accountId);
-    const again = await fetchGoogleConnections(token);
-    if (again === "unauthorized") throw new Error("Google hết hạn — kết nối lại.");
-    return importGooglePeople(again, String(acc.email || "google"));
+    people = await fetchGoogleConnections(token, (done) => onProgress?.({ phase: "fetch", done, total: 0 }));
+    if (people === "unauthorized") throw new Error("Google hết hạn — kết nối lại.");
+  } else if (people === "unauthorized") {
+    throw new Error("Google hết hạn — kết nối lại.");
   }
-  if (people === "unauthorized") throw new Error("Google hết hạn — kết nối lại.");
-  return importGooglePeople(people, String(acc.email || "google"));
+  return importGooglePeople(people, String(acc.email || "google"), onProgress);
 }
 
 type GooglePerson = {
@@ -179,14 +194,29 @@ type GooglePerson = {
   organizations?: { name?: string; title?: string }[];
 };
 
-async function fetchGoogleConnections(accessToken: string): Promise<GooglePerson[] | "unauthorized"> {
-  const url =
-    "https://people.googleapis.com/v1/people/me/connections?personFields=names,emailAddresses,phoneNumbers,organizations&pageSize=200";
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
-  if (res.status === 401) return "unauthorized";
-  const body = await res.json();
-  if (!res.ok) throw new Error(body?.error?.message || `Google People lỗi ${res.status}`);
-  return Array.isArray(body.connections) ? (body.connections as GooglePerson[]) : [];
+async function fetchGoogleConnections(
+  accessToken: string,
+  onPage?: (fetched: number) => void,
+): Promise<GooglePerson[] | "unauthorized"> {
+  const out: GooglePerson[] = [];
+  let pageToken: string | undefined;
+  do {
+    const qs = new URLSearchParams({
+      personFields: "names,emailAddresses,phoneNumbers,organizations",
+      pageSize: "200",
+    });
+    if (pageToken) qs.set("pageToken", pageToken);
+    const url = `https://people.googleapis.com/v1/people/me/connections?${qs}`;
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (res.status === 401) return "unauthorized";
+    const body = await res.json();
+    if (!res.ok) throw new Error(body?.error?.message || `Google People lỗi ${res.status}`);
+    const batch = Array.isArray(body.connections) ? (body.connections as GooglePerson[]) : [];
+    out.push(...batch);
+    onPage?.(out.length);
+    pageToken = typeof body.nextPageToken === "string" && body.nextPageToken ? body.nextPageToken : undefined;
+  } while (pageToken);
+  return out;
 }
 
 async function refreshGoogleAccessToken(refreshToken: string): Promise<string> {
@@ -206,9 +236,28 @@ async function refreshGoogleAccessToken(refreshToken: string): Promise<string> {
   return String(json.access_token);
 }
 
-async function importGooglePeople(people: GooglePerson[], accountEmail: string): Promise<number> {
+async function importGooglePeople(
+  people: GooglePerson[],
+  accountEmail: string,
+  onProgress?: (p: GoogleSyncProgress) => void,
+): Promise<{ imported: number; skipped: number; fetched: number }> {
+  const existing = await listDossiers("source").catch(() => [] as ScaDossier[]);
+  const phones = new Set(
+    existing
+      .map((d) => (d.fields.find((f) => f.key === "phone")?.value || "").replace(/\D/g, ""))
+      .filter((p) => p.length >= 8),
+  );
+  const emails = new Set(
+    existing
+      .map((d) => (d.fields.find((f) => f.key === "email")?.value || "").trim().toLowerCase())
+      .filter(Boolean),
+  );
+
   let imported = 0;
-  for (const person of people) {
+  let skipped = 0;
+  const total = people.length;
+  for (let i = 0; i < people.length; i++) {
+    const person = people[i];
     const fullName = person.names?.[0]?.displayName || person.names?.[0]?.givenName || "";
     const email = person.emailAddresses?.[0]?.value || "";
     const phone = person.phoneNumbers?.[0]?.value || "";
@@ -221,12 +270,26 @@ async function importGooglePeople(people: GooglePerson[], accountEmail: string):
       company,
       title,
     });
-    if (!hasRequiredIdentity(fields)) continue;
+    if (!hasRequiredIdentity(fields)) {
+      skipped += 1;
+      onProgress?.({ phase: "import", done: i + 1, total });
+      continue;
+    }
+    const phoneKey = phone.replace(/\D/g, "");
+    const emailKey = email.trim().toLowerCase();
+    if ((phoneKey.length >= 8 && phones.has(phoneKey)) || (emailKey && emails.has(emailKey))) {
+      skipped += 1;
+      onProgress?.({ phase: "import", done: i + 1, total });
+      continue;
+    }
     const sourceText = [`Google:${accountEmail}`, fullName, phone, email, company].filter(Boolean).join("\n").slice(0, 8000);
     await saveDossier({ sourceText, fields, stage: "source" });
+    if (phoneKey.length >= 8) phones.add(phoneKey);
+    if (emailKey) emails.add(emailKey);
     imported += 1;
+    onProgress?.({ phase: "import", done: i + 1, total });
   }
-  return imported;
+  return { imported, skipped, fetched: total };
 }
 
 /** Parse simple CSV (header name,phone,email,company) or VCF into source dossiers. */
@@ -262,36 +325,64 @@ export async function importContactsFile(uri: string, fileName: string): Promise
   return importContactsText(text);
 }
 
-async function importCsv(text: string): Promise<number> {
+/** Đọc file → CSV text để preview/map (Excel cũng convert). */
+export async function readContactsFileAsCsv(uri: string, fileName: string): Promise<string> {
+  const { File } = await import("expo-file-system");
+  const name = (fileName || uri).toLowerCase();
+  const file = new File(uri);
+  if (name.endsWith(".vcf") || name.endsWith(".vcard")) {
+    throw new Error("VCF không cần map cột — dùng nút nhập trực tiếp.");
+  }
+  if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
+    const XLSX = await import("xlsx");
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+    const sheetName =
+      workbook.SheetNames.find((n) => n.toLowerCase() === "contacts") ?? workbook.SheetNames[0];
+    if (!sheetName) throw new Error("File Excel không có sheet dữ liệu.");
+    return XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName]);
+  }
+  return file.text();
+}
+
+export async function importCsvWithMap(
+  text: string,
+  map: Record<Exclude<ImportFieldKey, "skip">, number>,
+  onProgress?: (done: number, total: number) => void,
+): Promise<number> {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length < 2) throw new Error("CSV cần header + ít nhất 1 dòng.");
-  const header = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
-  const idx = (names: string[]) => header.findIndex((h) => names.includes(h));
-  const iName = idx(["name", "full_name", "ten", "họ tên", "ho ten"]);
-  const iPhone = idx(["phone", "mobile", "sdt", "điện thoại", "dien thoai"]);
-  const iEmail = idx(["email", "mail"]);
-  const iCompany = idx(["company", "cong ty", "công ty", "org"]);
-  const iTitle = idx(["title", "chuc vu", "chức vụ"]);
+  const dataLines = lines.slice(1);
   let imported = 0;
-  for (const line of lines.slice(1)) {
-    const cols = splitCsvLine(line);
+  for (let i = 0; i < dataLines.length; i++) {
+    const cols = splitCsvLine(dataLines[i]);
+    const col = (idx: number) => (idx >= 0 ? cols[idx] ?? "" : "");
     const values = {
-      full_name: iName >= 0 ? cols[iName] : cols[0],
-      phone: iPhone >= 0 ? cols[iPhone] : "",
-      email: iEmail >= 0 ? cols[iEmail] : "",
-      company: iCompany >= 0 ? cols[iCompany] : "",
-      title: iTitle >= 0 ? cols[iTitle] : "",
+      full_name: col(map.full_name),
+      phone: col(map.phone),
+      email: col(map.email),
+      company: col(map.company),
+      title: col(map.title),
     };
     const fields = fieldsFromValues(values);
-    if (!hasRequiredIdentity(fields)) continue;
+    if (!hasRequiredIdentity(fields)) {
+      onProgress?.(i + 1, dataLines.length);
+      continue;
+    }
     await saveDossier({
       sourceText: Object.values(values).filter(Boolean).join(" | ").slice(0, 8000) || values.full_name,
       fields,
       stage: "source",
     });
     imported += 1;
+    onProgress?.(i + 1, dataLines.length);
   }
   return imported;
+}
+
+async function importCsv(text: string): Promise<number> {
+  const preview = parseCsvPreview(text);
+  return importCsvWithMap(text, preview.suggested);
 }
 
 async function importVcf(text: string): Promise<number> {
@@ -325,25 +416,4 @@ async function importVcf(text: string): Promise<number> {
 function matchVcf(block: string, re: RegExp): string {
   const m = block.match(re);
   return m?.[1]?.replace(/\\n/g, " ").trim() ?? "";
-}
-
-function splitCsvLine(line: string): string[] {
-  const out: string[] = [];
-  let cur = "";
-  let q = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      q = !q;
-      continue;
-    }
-    if (ch === "," && !q) {
-      out.push(cur.trim());
-      cur = "";
-      continue;
-    }
-    cur += ch;
-  }
-  out.push(cur.trim());
-  return out;
 }

@@ -30,13 +30,13 @@ export function TabStrip({
     <View style={styles.row}>
       <Pressable onPress={() => setOpen(true)} style={styles.main} accessibilityRole="button">
         <View style={styles.iconWrap}>
-          <Icon size={18} color={color.blue700} />
+          <Icon size={18} color={color.leafText} />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.kicker}>
             {t.section} {index + 1}/{SCA_TAB_IDS.length}
           </Text>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text style={styles.name} numberOfLines={2}>
             {tabLabel(active)}
           </Text>
         </View>
@@ -79,11 +79,13 @@ export function TabStrip({
                     style={[styles.tile, on && styles.tileOn]}
                   >
                     <View style={styles.tileTop}>
-                      <TabIcon size={18} color={on ? color.blue700 : color.slate600} />
+                      <TabIcon size={18} color={on ? color.leafText : color.slate600} />
                       <Text style={styles.num}>{String(i + 1).padStart(2, "0")}</Text>
-                      {filled ? <Check size={14} color={color.emerald} style={{ marginLeft: "auto" }} /> : null}
+                      {filled ? <Check size={14} color={color.leaf} style={{ marginLeft: "auto" }} /> : null}
                     </View>
-                    <Text style={[styles.tileName, on && styles.tileNameOn]}>{tabLabel(id)}</Text>
+                    <Text style={[styles.tileName, on && styles.tileNameOn]} numberOfLines={3}>
+                      {tabLabel(id)}
+                    </Text>
                   </Pressable>
                 );
               })}
@@ -101,15 +103,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: "rgba(226,232,240,0.7)",
     backgroundColor: color.white,
   },
-  main: { flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 8, borderRadius: 12 },
-  iconWrap: { width: 36, height: 36, borderRadius: 12, backgroundColor: color.blue50, alignItems: "center", justifyContent: "center" },
-  kicker: { fontSize: 10, fontWeight: "500", letterSpacing: 0.6, textTransform: "uppercase", color: color.faint },
-  name: { fontSize: 13, fontWeight: "600", lineHeight: 18, color: color.text },
+  main: {
+    flex: 1,
+    minHeight: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+  },
+  iconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: color.leafSofter,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  kicker: { fontSize: 11, fontWeight: "600", letterSpacing: 0.6, textTransform: "uppercase", color: color.faint },
+  name: { fontSize: 15, fontWeight: "700", lineHeight: 20, color: color.text },
   chevs: { flexDirection: "row", borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: color.line, paddingLeft: 4, marginLeft: 4 },
   chev: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 12 },
   backdrop: { flex: 1, backgroundColor: "rgba(2,6,23,0.4)", justifyContent: "flex-end" },
@@ -117,14 +134,14 @@ const styles = StyleSheet.create({
     backgroundColor: color.white,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 8,
-    maxHeight: "85%",
+    maxHeight: "88%",
   },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 999, backgroundColor: color.slate200, marginBottom: 8 },
   sheetHeader: { flexDirection: "row", alignItems: "flex-start", gap: 12, marginBottom: 12 },
-  sheetTitle: { fontSize: 18, fontWeight: "600", color: color.text },
-  sheetHint: { fontSize: 14, color: color.muted, marginTop: 4 },
+  sheetTitle: { fontSize: 18, fontWeight: "700", color: color.text },
+  sheetHint: { fontSize: 14, color: color.muted, marginTop: 4, lineHeight: 20 },
   close: {
     width: 44,
     height: 44,
@@ -133,20 +150,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   tile: {
-    width: "48%",
-    minHeight: 88,
+    width: "47%",
+    minHeight: 108,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: color.slate200,
     backgroundColor: color.white,
-    padding: 12,
-    gap: 8,
+    padding: 14,
+    gap: 10,
   },
-  tileOn: { borderColor: "#93c5fd", backgroundColor: color.blue50 },
+  tileOn: { borderColor: color.leafBorderStrong, backgroundColor: color.leafSofter },
   tileTop: { flexDirection: "row", alignItems: "center", gap: 8, width: "100%" },
-  num: { fontSize: 10, color: color.faint, fontVariant: ["tabular-nums"] },
-  tileName: { fontSize: 13, fontWeight: "600", lineHeight: 18, color: color.slate700 },
-  tileNameOn: { color: "#1e40af" },
+  num: { fontSize: 11, color: color.faint, fontVariant: ["tabular-nums"] },
+  tileName: { fontSize: 14, fontWeight: "700", lineHeight: 20, color: color.slate700 },
+  tileNameOn: { color: color.leafText },
 });

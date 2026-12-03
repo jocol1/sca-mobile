@@ -98,6 +98,12 @@ export async function listDossiers(stage: ScaStage = "smart"): Promise<ScaDossie
   return (data ?? []).map((row) => mapRow(row as Row));
 }
 
+export async function getDossier(id: string): Promise<ScaDossier | null> {
+  const { data, error } = await supabase.from("sca_dossiers").select(COLUMNS).eq("id", id).maybeSingle();
+  if (error) throw new Error("Không tải được liên hệ.");
+  return data ? mapRow(data as Row) : null;
+}
+
 export async function saveDossier(input: {
   id?: string;
   sourceText: string;
@@ -133,6 +139,31 @@ export async function setDossierStage(id: string, stage: ScaStage): Promise<void
   if (error) throw new Error("Không đổi được trạng thái hồ sơ.");
 }
 
+export async function archiveDossier(id: string): Promise<void> {
+  const { error } = await supabase
+    .from("sca_dossiers")
+    .update({ archived_at: new Date().toISOString() })
+    .eq("id", id);
+  if (error) throw new Error("Không ẩn được hồ sơ trùng.");
+}
+
+/** Giữ keep, gộp field thiếu từ drop, rồi archive drop. */
+export async function mergeDossiers(keep: ScaDossier, drop: ScaDossier): Promise<ScaDossier> {
+  const keys = new Set(keep.fields.map((f) => f.key));
+  const mergedFields = [
+    ...keep.fields,
+    ...drop.fields.filter((f) => f.value.trim() && !keys.has(f.key)),
+  ];
+  const saved = await saveDossier({
+    id: keep.id,
+    sourceText: keep.sourceText || drop.sourceText,
+    fields: mergedFields,
+    stage: keep.stage,
+  });
+  await archiveDossier(drop.id);
+  return saved;
+}
+
 export async function setFavorite(id: string, favorite: boolean): Promise<void> {
   const { error } = await supabase.from("sca_dossiers").update({ is_favorite: favorite }).eq("id", id);
   if (error) throw new Error("Không đổi được yêu thích.");
@@ -153,6 +184,26 @@ export async function extractFields(text: string): Promise<ScaDraftField[]> {
   const fields = Array.isArray(data?.fields) ? (data.fields as ScaDraftField[]) : [];
   if (!fields.length) throw new Error("AI chưa tách được trường nào. Viết rõ tên và thông tin rồi thử lại.");
   return fields;
+}
+
+export async function askChatAi(input: {
+  question: string;
+  context?: string;
+  dossierName?: string;
+}): Promise<{ answer: string; fields: ScaDraftField[] }> {
+  const { data, error } = await supabase.functions.invoke("ai-chat", {
+    body: {
+      question: input.question,
+      context: input.context ?? "",
+      dossierName: input.dossierName ?? "",
+    },
+  });
+  if (error) throw new Error(error.message || "Không gọi được Chat AI.");
+  if (data?.error) throw new Error(String(data.error));
+  return {
+    answer: String(data?.answer ?? "").trim() || "Chưa có câu trả lời.",
+    fields: Array.isArray(data?.fields) ? (data.fields as ScaDraftField[]) : [],
+  };
 }
 
 export async function scanCardToDraft(
@@ -204,7 +255,28 @@ export async function getDashboardStats(): Promise<ScaDashboardStats> {
     return !fields.some((f) => f.key === "phone" && String(f.value || "").trim());
   }).length;
 
-  const upcoming = await listMeetings({ filter: "upcoming", limit: 5 });
+  const [upcoming, todayList] = await Promise.all([
+    listMeetings({ filter: "upcoming", limit: 5 }),
+    listMeetings({ filter: "all", limit: 40 }),
+  ]);
+  const dayStartMs = dayStart.getTime();
+  const dayEndMs = dayEnd.getTime();
+  const todayMeetings = todayList
+    .filter((m) => {
+      const t = Date.parse(m.startsAt);
+      return t >= dayStartMs && t <= dayEndMs && m.status !== "cancelled";
+    })
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+
+  const needPrep = smartRows.filter((row) => {
+    const fields = Array.isArray(row.fields) ? row.fields : [];
+    const hasCounsel = fields.some(
+      (f) =>
+        (f.key === "counsel" || f.key === "counsel_ask" || f.key === "counsel_move") &&
+        String(f.value || "").trim(),
+    );
+    return !hasCounsel;
+  }).length;
 
   return {
     totalSmart: smartRows.length,
@@ -214,8 +286,12 @@ export async function getDashboardStats(): Promise<ScaDashboardStats> {
     meetingsToday: meetings.count ?? 0,
     openThreads: threads.count ?? 0,
     upcomingMeetings: upcoming,
+    todayMeetings,
+    needPrep,
   };
 }
+
+export { mergeDraftIntoFields } from "./mergeFields";
 
 export async function listMeetings(opts?: {
   filter?: "all" | "upcoming" | "past";
@@ -318,6 +394,22 @@ export async function createThread(input: { title: string; dossierId?: string | 
     .single();
   if (error || !data) throw new Error("Không tạo được hội thoại.");
   return mapThread(data as Record<string, unknown>);
+}
+
+/** Mở DM đã có theo dossier, hoặc tạo mới (1 Smart Contact = 1 room). */
+export async function openDmForDossier(input: { dossierId: string; title: string }): Promise<ScaThread> {
+  const userId = await ownerId();
+  const { data: existing, error: findError } = await supabase
+    .from("sca_threads")
+    .select(THREAD_COLUMNS)
+    .eq("owner_id", userId)
+    .eq("dossier_id", input.dossierId)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (findError) throw new Error("Không mở được hội thoại.");
+  if (existing) return mapThread(existing as Record<string, unknown>);
+  return createThread({ title: input.title, dossierId: input.dossierId });
 }
 
 export async function deleteThread(id: string): Promise<void> {

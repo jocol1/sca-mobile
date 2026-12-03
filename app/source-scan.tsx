@@ -38,7 +38,7 @@ export default function SourceScanScreen() {
     onSuccess: (dossier) => {
       void client.invalidateQueries({ queryKey: ["sca-sources"] });
       void client.invalidateQueries({ queryKey: ["sca-dashboard"] });
-      router.replace(`/person/${dossier.id}`);
+      router.replace(`/source-contact/${dossier.id}`);
     },
   });
 

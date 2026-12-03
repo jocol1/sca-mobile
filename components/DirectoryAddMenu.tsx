@@ -1,6 +1,7 @@
 import { useState, type ComponentType } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import {
+  CopyCheck,
   FileSpreadsheet,
   FileUp,
   Globe,
@@ -20,7 +21,8 @@ type MenuItem = {
   key: string;
   label: string;
   Icon: Icon;
-  href: string | { pathname: string; params?: Record<string, string> };
+  href?: string | { pathname: string; params?: Record<string, string> };
+  action?: "scan_dup";
   dividerBefore?: boolean;
 };
 
@@ -40,16 +42,25 @@ const SOURCE_ITEMS: MenuItem[] = [
   },
   { key: "vcf", label: t.sourceImportVcf, Icon: FileUp, href: { pathname: "/source-import", params: { kind: "vcf" } } },
   { key: "google", label: t.sourceGoogle, Icon: Globe, href: "/source-integrations" },
+  { key: "dup", label: "Quét trùng", Icon: CopyCheck, action: "scan_dup", dividerBefore: true },
 ];
 
 /** Smart Contact (/sca): thêm hồ sơ + AI; import nếu cần. */
 const SMART_ITEMS: MenuItem[] = [
   { key: "manual", label: t.sourceAddManual, Icon: Plus, href: { pathname: "/add", params: { stage: "smart" } } },
   { key: "ai", label: t.sourceAiQuick, Icon: Sparkles, href: "/smart-input" },
+  { key: "chat", label: "Chat AI", Icon: Sparkles, href: "/chat-ai" },
   { key: "scan", label: t.sourceScanCard, Icon: ScanLine, href: { pathname: "/source-scan", params: { mode: "card" } } },
+  { key: "map", label: "Bản đồ quan hệ", Icon: List, href: "/power-map" },
 ];
 
-export function DirectoryAddMenu({ stage = "source" }: { stage?: "source" | "smart" }) {
+export function DirectoryAddMenu({
+  stage = "source",
+  onScanDup,
+}: {
+  stage?: "source" | "smart";
+  onScanDup?: () => void;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const items = stage === "smart" ? SMART_ITEMS : SOURCE_ITEMS;
@@ -73,7 +84,11 @@ export function DirectoryAddMenu({ stage = "source" }: { stage?: "source" | "sma
                       style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
                       onPress={() => {
                         setOpen(false);
-                        router.push(item.href as never);
+                        if (item.action === "scan_dup") {
+                          onScanDup?.();
+                          return;
+                        }
+                        if (item.href) router.push(item.href as never);
                       }}
                     >
                       <Icon size={15} color={color.slate700} strokeWidth={2.2} />

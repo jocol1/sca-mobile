@@ -22,8 +22,8 @@ export default function AppModuleLayout() {
         lazy: true,
       }}
     >
-      <Tabs.Screen name="dashboard" options={{ title: "Dashboard" }} />
-      <Tabs.Screen name="sources" options={{ title: "Contact Source" }} />
+      <Tabs.Screen name="dashboard" options={{ title: "Tổng quan" }} />
+      <Tabs.Screen name="sources" options={{ title: "Danh bạ" }} />
       <Tabs.Screen name="smart" options={{ title: "Smart Contact" }} />
       <Tabs.Screen name="meetings" options={{ title: "Lịch gặp gỡ" }} />
       <Tabs.Screen name="messages" options={{ title: "Tin nhắn" }} />

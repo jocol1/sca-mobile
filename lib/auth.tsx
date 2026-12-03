@@ -2,8 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import type { Session } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as QueryParams from "expo-auth-session/build/QueryParams";
-import { makeRedirectUri } from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
+import { mapOAuthError, OAUTH_REDIRECT } from "./oauth";
 import { cancelReminders } from "./reminders";
 import { toE164Vn } from "./phone";
 import { supabase } from "./supabase";
@@ -15,23 +15,23 @@ function loginEmail(user: string): string {
   return raw.includes("@") ? raw : `${raw.toLowerCase()}@smartcontact.app`;
 }
 
-function oauthRedirect(): string {
-  return makeRedirectUri({ scheme: "sca", path: "auth/callback" });
-}
-
 export async function sessionFromUrl(url: string): Promise<string | null> {
   const { params, errorCode } = QueryParams.getQueryParams(url);
-  if (errorCode) return String(errorCode);
+  if (errorCode) return mapOAuthError(String(errorCode));
+  if (params.error) return mapOAuthError(String(params.error_description || params.error));
   if (params.code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(params.code);
-    if (error) return error.message;
+    const { error } = await supabase.auth.exchangeCodeForSession(String(params.code));
+    if (error) return mapOAuthError(error.message);
     return null;
   }
   const access_token = params.access_token;
   const refresh_token = params.refresh_token;
   if (access_token && refresh_token) {
-    const { error } = await supabase.auth.setSession({ access_token, refresh_token });
-    if (error) return error.message;
+    const { error } = await supabase.auth.setSession({
+      access_token: String(access_token),
+      refresh_token: String(refresh_token),
+    });
+    if (error) return mapOAuthError(error.message);
     return null;
   }
   return "Không nhận được phiên đăng nhập.";
@@ -39,7 +39,7 @@ export async function sessionFromUrl(url: string): Promise<string | null> {
 
 export async function sessionFromOAuthCode(code: string): Promise<string | null> {
   const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) return error.message;
+  if (error) return mapOAuthError(error.message);
   return null;
 }
 
@@ -80,23 +80,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, []);
 
-  const value = useMemo<AuthValue>(
+  const actions = useMemo<Omit<AuthValue, "session" | "ready">>(
     () => ({
-      session,
-      ready,
       signIn: async (user, password) => {
         const { error } = await supabase.auth.signInWithPassword({ email: loginEmail(user), password });
         if (error) return "Sai tài khoản hoặc mật khẩu.";
         return null;
       },
       signInWithGoogle: async () => {
-        const redirectTo = oauthRedirect();
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: "google",
-          options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
+          options: {
+            redirectTo: OAUTH_REDIRECT,
+            skipBrowserRedirect: true,
+            queryParams: { prompt: "select_account" },
+          },
         });
-        if (error || !data.url) return error?.message ?? "Không mở được Google.";
-        const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+        if (error || !data.url) return mapOAuthError(error?.message) || "Không mở được Google.";
+        const result = await WebBrowser.openAuthSessionAsync(data.url, OAUTH_REDIRECT);
         if (result.type !== "success" || !("url" in result) || !result.url) {
           return result.type === "cancel" || result.type === "dismiss" ? null : "Đăng nhập Google bị hủy.";
         }
@@ -112,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) {
           const raw = error.message || "";
           if (/sms provider|twilio|messagebird|vonage|whatsapp/i.test(raw)) {
-            return "Chưa cấu hình WhatsApp OTP (Twilio). Xem hướng dẫn Twilio WhatsApp trên Supabase.";
+            return "Chưa cấu hình WhatsApp OTP (Twilio).";
           }
           return raw || "Không gửi được OTP WhatsApp.";
         }
@@ -133,8 +134,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await cancelReminders();
       },
     }),
-    [ready, session],
+    [],
   );
+
+  const value = useMemo<AuthValue>(() => ({ session, ready, ...actions }), [session, ready, actions]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

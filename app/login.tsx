@@ -8,8 +8,8 @@ import { color } from "../lib/theme";
 
 export default function LoginScreen() {
   const { session, signIn, signInWithGoogle } = useAuth();
-  const [user, setUser] = useState("");
-  const [password, setPassword] = useState("");
+  const [user, setUser] = useState("demo");
+  const [password, setPassword] = useState("Demo@123456");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +37,7 @@ export default function LoginScreen() {
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <Text style={styles.brand}>{t.loginTitle}</Text>
         <Text style={styles.subtitle}>{t.loginSubtitle}</Text>
+        <Text style={styles.demoHint}>Tài khoản mẫu: demo / Demo@123456</Text>
 
         <Pressable
           onPress={() => void onGoogle()}
@@ -93,7 +94,18 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: color.pane },
   scroll: { paddingHorizontal: 24, paddingTop: 48, paddingBottom: 32, gap: 14 },
   brand: { fontSize: 34, fontWeight: "800", color: color.text, letterSpacing: -0.9 },
-  subtitle: { fontSize: 16, color: color.slate600, marginTop: -6, marginBottom: 8 },
+  subtitle: { fontSize: 16, color: color.slate600, marginTop: -6, marginBottom: 4 },
+  demoHint: {
+    fontSize: 13,
+    color: color.leafText,
+    backgroundColor: color.leafSoft,
+    alignSelf: "flex-start",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginBottom: 4,
+    overflow: "hidden",
+  },
   googleBtn: {
     minHeight: 56,
     borderRadius: 16,

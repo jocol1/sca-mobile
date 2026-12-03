@@ -1,38 +1,24 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
 import { fieldLabel, t } from "../../lib/strings";
 import { TAB_KEYS, fieldValue } from "../../lib/tabFields";
 import { color } from "../../lib/theme";
 import type { ScaDossier } from "../../lib/types";
+import { FieldBlock, TabTitle } from "./FieldBlock";
 
 export function StrategyPane({ dossier }: { dossier: ScaDossier }) {
   return (
-    <ScrollView contentContainerStyle={styles.body}>
-      {TAB_KEYS.strategy.map((key) => {
-        const value = fieldValue(dossier, key);
-        return (
-          <View key={key} style={styles.card}>
-            <Text style={styles.label}>{fieldLabel(key)}</Text>
-            <Text style={[styles.value, !value && styles.empty]}>{value || t.emptyYet}</Text>
-          </View>
-        );
-      })}
+    <ScrollView contentContainerStyle={styles.body} style={styles.root}>
+      <TabTitle>{t.tab_strategy}</TabTitle>
+      <Text style={styles.lead}>Cách tiếp cận, xây tin, cơ hội — đọc hết từng khối.</Text>
+      {TAB_KEYS.strategy.map((key) => (
+        <FieldBlock key={key} label={fieldLabel(key)} value={fieldValue(dossier, key)} />
+      ))}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { padding: 12, paddingBottom: 40, gap: 10, backgroundColor: color.pane },
-  card: {
-    borderRadius: 16,
-    backgroundColor: color.white,
-    borderWidth: 1,
-    borderColor: color.slate200,
-    borderLeftWidth: 4,
-    borderLeftColor: color.blue700,
-    padding: 14,
-    gap: 6,
-  },
-  label: { fontSize: 13, fontWeight: "700", color: color.text },
-  value: { fontSize: 15, lineHeight: 22, color: color.slate700 },
-  empty: { fontStyle: "italic", color: color.faint },
+  root: { flex: 1, backgroundColor: color.pane },
+  body: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 48, gap: 12 },
+  lead: { fontSize: 14, lineHeight: 20, color: color.muted, marginBottom: 4 },
 });
