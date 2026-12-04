@@ -71,6 +71,23 @@ Migration `supabase/migrations/20261204140000_sca_sources_directory.sql`. Đã `
 | P4.15 | Storage `sca-files` file contact | migration T2.2 | ☑ | Policy cho `{owner}/{uuid}.ext` như web, vẫn cho `{owner}/library/{dossier}/…` |
 | P4.16 | Bỏ CRM | migration T2.2 | ⚠ | Không tenant, không HR, không nhân viên nội bộ, không superadmin, không `pending_profiles` |
 
+## T2.3 — Chuyển dữ liệu cũ
+
+Migration `supabase/migrations/20261204180000_sca_legacy_data.sql`. Seed kiểu cũ: `scripts/seedLegacyDossiers.ts` (An/Bình lấy từ `scripts/seedDossiers.ts`). Đã chạy local hai vòng `db reset --version 20261204140000` + seed + `migration up`, rồi chạy lại file migration trên DB đã chuyển, rồi `db reset` đầy đủ trên DB trống. Không `db push`. Log: `sca_legacy_migration_log`.
+
+Trên seed: trước `sca_dossiers` 6 (source 3, smart 3), `sca_threads` 2, `sca_messages` 3. Sau: dossiers 3, contacts 3, profiles 3, advisor plans 4, library 5, relations 1, interactions 3, follow-ups 1, threads 0, messages 0. DB trống: trước/sau dossiers 0, không có dòng bỏ qua.
+
+| ID | Mục | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|
+| P4.17 | Làm lại vector search (pgvector + sca_embeddings + sca_match_contacts) ở T3.3 | | ☐ | Chưa cài pgvector. T2.3 không tạo các bảng này |
+| P4.18 | `stage=source` → `sca_contacts` | migration T2.3 | ☑ | 3 hồ sơ Source thành 3 contact, cùng id. Ngày sinh không đọc được thì để trống và ghi log |
+| P4.19 | `stage=smart` → dossier + `sca_smart_profiles` | migration T2.3 | ☑ | Đang dùng: `smart_active`. Đã archive: `smart_archived` và `data_status=discarded`. `source_ref` là id dossier vì hồ sơ smart cũ không có dòng Sources |
+| P4.20 | `counsel_*` → `sca_advisor_plans` | migration T2.3 | ☑ | Lịch sử `counsel_plans` thành từng dòng. Bản đang mở trùng lịch sử thì không thêm lần nữa. Quân sư không nhận thì dùng `gia_hu` và ghi log |
+| P4.21 | `library_doc` → `sca_library_items` | migration T2.3 | ☑ | Link và ghi chú chuyển. File chỉ có đường dẫn máy (`file://`, `C:\…`) bỏ và ghi log. Ghi chú của hồ sơ Source ghi vào `notes` của contact |
+| P4.22 | `source_relation` → `sca_contact_relations` | migration T2.3 | ⚠ | Chỉ khi cả hai tên là contact Source. Tên chỉ có trên dossier smart, hoặc không có trong danh bạ, thì ghi log và không tạo dòng |
+| P4.23 | `interaction` / `upcoming` giữ format web | migration T2.3 | ☑ | Hồ sơ smart giữ trong `fields`: `Ngày: dd/mm/yyyy` rồi `Loại: <kind>`. Hồ sơ Source không còn dossier nên lịch sử sang `sca_interactions`, việc sắp tới có ngày sang `sca_follow_ups` |
+| P4.24 | Bỏ `stage`, `sca_threads`, `sca_messages` | migration T2.3 | ⚠ | Chat cũ là DM giả theo dossier, không có user đối ứng, không đưa vào `rooms`. Màn hiện tại vẫn đọc `stage` và `sca_threads` tới T6, nên app chưa mở được dữ liệu sau khi chuyển |
+
 ## A — Module /sca (160 hành động)
 
 ### S1 People list
