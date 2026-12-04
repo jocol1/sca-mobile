@@ -87,3 +87,21 @@ Chép 18 hook sang `hooks/sca/` và 6 client lib sang `lib/sca/client/`. `scaReq
 - ☑ P6.1, P6.4. ⚠ P6.2, P6.3, P6.5. ☐ P6.6 (T4.4 chờ Phase 6).
 
 `npx tsc --noEmit` pass. `npm test`: 317 pass. `npx expo lint`: vẫn 3 error / 6 warning cũ.
+
+## T5.1–T5.2, một phần T5.3, T6.1 — 2026-12-04
+
+Theme web (blue-700/slate, parchment), font Inter + Be Vietnam Pro, các component nền cho màn danh sách (`components/sca/`), và màn danh sách người mới thay màn cũ ở `/smart`.
+
+Kiểm trên Expo web (375px và 1024px) + Supabase local qua `sca-api`: tìm, xoá ô tìm, lọc, yêu thích, ghim, nhân bản, chia sẻ, chọn nhiều, chọn tất cả, về Sources, xoá, xuất, nhập.
+
+- ☑ A1, A3, A4, A10, A11, A13, A15–A20.
+- ⚠ A9, A12, A14, A21–A23, U1, U19–U21 — chưa thử máy thật (A23: chưa dựng lỗi).
+- ☐ A2 (giọng nói), A5–A8 (chờ T6.2–T6.5). Dòng người bấm vào chưa mở gì.
+- ☐ T5.3 còn: ScaScreenHeader, ScaSwipeTabs, ScaDossierShell, FieldEditor, FieldSuggestions, InlineFieldRow, AiGuessChip, ScaSaveBar, ScaFormActions, ScaMic.
+- ☐ T5.4 i18n 7 ngôn ngữ (hiện chỉ tiếng Việt). `storeScaLang` dùng `window`/localStorage, cần sửa cho native.
+
+Lần đầu chạy `sca-api` với database thật (local) — các test T3 trước đó dùng DB giả. Máy này thiếu image PostgREST v17.1 (`supabase/.temp/rest-version`) nên API trả 503; khi kiểm đã tạm ghi v14.1 rồi trả lại.
+
+Công cụ chạy lại: `node scripts/webLocal.mjs`, `node scripts/seedLocalUser.mjs` (chỉ nhận stack local).
+
+`npx tsc --noEmit` pass. `npm test`: 317 pass. `npx expo lint`: vẫn 3 error / 6 warning cũ.

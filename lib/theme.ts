@@ -1,4 +1,4 @@
-/** Standalone SCA tokens — brand-leaf matches CRM SCA rail, no CRM imports. */
+/** Old screens only. The `leaf*` names now carry the web blue; new screens use `lib/sca/theme.ts`. */
 export const color = {
   white: "#ffffff",
   text: "#0f172a",
@@ -28,13 +28,13 @@ export const color = {
   ink: "#231B12",
   inkMuted: "#6B5842",
   seal: "#9E2A2B",
-  leaf: "#2E933C",
-  leafHover: "#247a32",
-  leafSoft: "#e8f4ea",
-  leafSofter: "#f2faf3",
-  leafBorder: "#bddcc4",
-  leafBorderStrong: "#8fc99a",
-  leafText: "#1f5c2a",
+  leaf: "#1d4ed8",
+  leafHover: "#1e40af",
+  leafSoft: "#eff6ff",
+  leafSofter: "#f8fafc",
+  leafBorder: "#bfdbfe",
+  leafBorderStrong: "#93c5fd",
+  leafText: "#1e40af",
 };
 
 export const discColor = { D: "#E15B4F", I: "#F2A33D", C: "#3A7BD5", S: "#2FA76F" } as const;

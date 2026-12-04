@@ -140,29 +140,29 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 
 | ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| A1 | Tìm theo chữ | `dossierMatchesQuery` (name, alias, phone, title, company, sector, birth_date) — `C\PeopleList.tsx` | lib/person.ts; components/PeopleList.tsx; components/PeopleDesktop.tsx | ⚠ | Bản tự chế: Supabase trực tiếp, query key lệch web, chưa contract /api/sca. Có dossierMatchesQuery tự viết |
-| A2 | Tìm bằng giọng nói | `C\ScaMic.tsx` |  | ☐ | Chưa ScaMic / đọc chính tả |
-| A3 | Xoá ô tìm | `C\PeopleMobileList.tsx`/`PeopleDesktopList.tsx` | components/PeopleList.tsx; components/PeopleDesktop.tsx | ⚠ | Có nút xoá ô tìm; không port PeopleMobileList/PeopleDesktopList |
-| A4 | Chip lọc `SCA_LIST_FILTERS`: all, recent (14 ngày), favorite, company; sắp xếp `sortDossiers` (ghim trước, mới nhất) | features/sca/components/PeopleList.tsx | lib/types.ts; lib/person.ts; components/PeopleList.tsx | ⚠ | Có SCA_LIST_FILTERS + sortDossiers; query key sca-people, không ["sca","dossiers"] |
-| A5 | Mở người | `goPerson` | app/person/[id].tsx; components/PeopleList.tsx | ⚠ | Mở /person/:id; web dùng ?id= / goPerson |
-| A6 | Thêm thủ công | `scaNewPersonHref` → `startManual` | app/add.tsx | ⚠ | Form phẳng SCA_CARD_KEYS; không ManualForm / scaNewPersonHref |
-| A7 | "AI thêm nhanh" | mở Smart Input sheet | app/smart-input.tsx | ⚠ | Màn full-screen; web là Smart Input sheet |
-| A8 | Quick add | `openQuickAdd` |  | ☐ | Chưa Quick Add (source / smart / both, batch ≤30) |
-| A9 | Gọi điện | `tel:` | components/ContactActions.tsx; components/PeopleDesktop.tsx; app/source-contact/[id].tsx | ⚠ | Có tel:; PeopleList điện thoại không có nút gọi |
-| A10 | Yêu thích bật/tắt (optimistic) | `H\useScaFavorite.ts` | lib/api.ts; components/PeopleList.tsx | ⚠ | Yêu thích ghi supabase; không useScaFavorite |
-| A11 | Ghim/bỏ ghim | `H\useScaPin.ts` | lib/api.ts; components/PeopleList.tsx | ⚠ | Có ghim; không useScaPin / POST dossiers/pin |
-| A12 | Chia sẻ (copy text) | `dossierShareText` — `C\ShareContactSheet.tsx` | lib/contactActions.ts; components/PeopleList.tsx | ⚠ | Share.share của OS; không ShareContactSheet + copy text |
-| A13 | Nhân bản (" (bản sao)") | `L\duplicateContact.ts` |  | ☐ | Chưa nhân bản dossierShare / duplicateContact |
-| A14 | Menu ngữ cảnh (long-press) | `H\useRowContextMenu.ts` | components/ActionSheet.tsx; components/PeopleList.tsx | ⚠ | ActionSheet thiếu đủ mục menu web |
-| A15 | Vào chế độ chọn nhiều | features/sca/components/PeopleList.tsx | app/(app)/sources.tsx | ⚠ | Chọn nhiều chỉ ở Sources để promote; People list Smart không có |
-| A16 | Chọn tất cả | features/sca/components/PeopleList.tsx | app/(app)/sources.tsx | ⚠ | Chọn nhiều chỉ ở Sources để promote; People list Smart không có |
-| A17 | Hàng loạt "Về Sources" (≤40, confirm) | `L\demoteToSource.ts` |  | ☐ | Chưa hàng loạt về Sources ≤40 |
-| A18 | Hàng loạt xoá (≤40, confirm liệt kê tên) | `L\deleteContacts.ts` |  | ☐ | Chưa hàng loạt xoá ≤40 |
-| A19 | Đưa 1 người về Sources (confirm) | features/sca/lib/deleteContacts.ts | app/person/[id].tsx | ⚠ | Đổi stage trên sca_dossiers; web dùng sca_smart_profiles + promote/demote API |
-| A20 | Xoá 1 người | features/sca/lib/deleteContacts.ts |  | ☐ | Chưa xoá 1 người đúng flow web |
-| A21 | Xuất JSON (`smart-contact-export` v1) | `SCA\core\contactsTransfer.ts` |  | ☐ | Chưa xuất/nhập JSON smart-contact-export |
-| A22 | Nhập JSON (batch 40, ≤1000, hiện created/skipped/failed) | `C\ContactsTransfer.tsx` |  | ☐ | Chưa xuất/nhập JSON smart-contact-export |
-| A23 | Thử lại khi lỗi tải | `refetch` | components/PeopleList.tsx | ⚠ | Có refetch khi lỗi tải; không hook web |
+| A1 | Tìm theo chữ | `dossierMatchesQuery` (name, alias, phone, title, company, sector, birth_date) — `C\PeopleList.tsx` | components/sca/PeopleList.tsx; components/sca/PeopleMobileList.tsx; components/sca/PeopleDesktopList.tsx | ☑ | Kiểm trên Expo web + Supabase local: tìm theo công ty |
+| A2 | Tìm bằng giọng nói | `C\ScaMic.tsx` |  | ☐ | Chưa có ScaMic: cần thư viện nhận giọng nói và development build |
+| A3 | Xoá ô tìm | `C\PeopleMobileList.tsx`/`PeopleDesktopList.tsx` | components/sca/PeopleList.tsx; components/sca/PeopleMobileList.tsx; components/sca/PeopleDesktopList.tsx | ☑ | Kiểm trên Expo web + Supabase local |
+| A4 | Chip lọc `SCA_LIST_FILTERS`: all, recent (14 ngày), favorite, company; sắp xếp `sortDossiers` (ghim trước, mới nhất) | features/sca/components/PeopleList.tsx | components/sca/PeopleList.tsx; components/sca/PeopleMobileList.tsx; components/sca/PeopleDesktopList.tsx | ☑ | Kiểm trên Expo web + Supabase local: chip Yêu thích, Công ty; người ghim lên đầu. Dữ liệu test đều mới nên chip Gần đây chưa phân biệt được |
+| A5 | Mở người | `goPerson` |  | ☐ | Chờ màn hồ sơ (T6.5); bấm vào dòng chưa mở gì |
+| A6 | Thêm thủ công | `scaNewPersonHref` → `startManual` |  | ☐ | Chờ form người mới (T6.4); chưa hiện nút |
+| A7 | "AI thêm nhanh" | mở Smart Input sheet |  | ☐ | Chờ Smart Input (T6.3); chưa hiện nút |
+| A8 | Quick add | `openQuickAdd` |  | ☐ | Chờ Quick Add (T6.2); chưa hiện nút |
+| A9 | Gọi điện | `tel:` | components/sca/PeopleList.tsx; components/sca/PeopleMobileList.tsx; components/sca/PeopleDesktopList.tsx | ⚠ | Dùng tel:, chưa thử trên máy thật |
+| A10 | Yêu thích bật/tắt (optimistic) | `H\useScaFavorite.ts` | hooks/sca/useScaFavorite.ts; components/sca/FavoriteStar.tsx | ☑ | Kiểm trên Expo web + Supabase local: POST dossiers/favorite 200, giữ sau khi tải lại |
+| A11 | Ghim/bỏ ghim | `H\useScaPin.ts` | hooks/sca/useScaPin.ts | ☑ | Kiểm trên Expo web + Supabase local: POST dossiers/pin 200, menu đổi sang Bỏ ghim |
+| A12 | Chia sẻ (copy text) | `dossierShareText` — `C\ShareContactSheet.tsx` | components/sca/ShareContactSheet.tsx | ⚠ | Kiểm trên Expo web + Supabase local: chữ copy đúng (clipboard giả lập). Chưa thử clipboard trên máy thật |
+| A13 | Nhân bản (" (bản sao)") | `L\duplicateContact.ts` | lib/sca/client/duplicateContact.ts | ☑ | Kiểm trên Expo web + Supabase local |
+| A14 | Menu ngữ cảnh (long-press) | `H\useRowContextMenu.ts` | hooks/sca/useRowContextMenu.ts; components/sca/PersonContextMenu.tsx | ⚠ | Nhấn giữ giả lập bằng chuột trên Expo web; chưa thử cảm ứng thật |
+| A15 | Vào chế độ chọn nhiều | features/sca/components/PeopleList.tsx | components/sca/PeopleList.tsx; components/sca/PeopleMobileList.tsx; components/sca/PeopleDesktopList.tsx | ☑ | Kiểm trên Expo web + Supabase local |
+| A16 | Chọn tất cả | features/sca/components/PeopleList.tsx | components/sca/PeopleList.tsx; components/sca/PeopleMobileList.tsx; components/sca/PeopleDesktopList.tsx | ☑ | Kiểm trên Expo web + Supabase local |
+| A17 | Hàng loạt "Về Sources" (≤40, confirm) | `L\demoteToSource.ts` | lib/sca/client/demoteToSource.ts | ☑ | Kiểm trên Expo web + Supabase local: POST dossiers/demote 200 |
+| A18 | Hàng loạt xoá (≤40, confirm liệt kê tên) | `L\deleteContacts.ts` | lib/sca/client/deleteContacts.ts | ☑ | Kiểm trên Expo web + Supabase local: POST dossiers/delete 200 |
+| A19 | Đưa 1 người về Sources (confirm) | features/sca/lib/deleteContacts.ts | lib/sca/client/demoteToSource.ts | ☑ | Kiểm trên Expo web + Supabase local |
+| A20 | Xoá 1 người | features/sca/lib/deleteContacts.ts | lib/sca/client/deleteContacts.ts | ☑ | Kiểm trên Expo web + Supabase local |
+| A21 | Xuất JSON (`smart-contact-export` v1) | `SCA\core\contactsTransfer.ts` | components/sca/ContactsTransfer.tsx | ⚠ | Kiểm trên Expo web + Supabase local: file đúng format smart-contact-export v1. Bản máy (share sheet) chưa thử |
+| A22 | Nhập JSON (batch 40, ≤1000, hiện created/skipped/failed) | `C\ContactsTransfer.tsx` | components/sca/ContactsTransfer.tsx | ⚠ | Kiểm trên Expo web + Supabase local: nhập 1, bỏ qua 3. Chưa thử chọn file trên máy; chưa thử >40 người |
+| A23 | Thử lại khi lỗi tải | `refetch` | components/sca/PeopleList.tsx; components/sca/PeopleMobileList.tsx; components/sca/PeopleDesktopList.tsx | ⚠ | Đã viết, chưa dựng lỗi tải để thử |
 
 ### Quick Add
 
@@ -387,7 +387,7 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 
 | ID | Mục | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| U1 | S1 People list | features/sca/components/PeopleList.tsx | app/(app)/smart.tsx; components/PeopleList.tsx; components/PeopleDesktop.tsx | ⚠ | List tự chế, không PeopleList web |
+| U1 | S1 People list | features/sca/components/PeopleList.tsx | app/(app)/smart.tsx; components/sca/PeopleList.tsx | ⚠ | Bố cục điện thoại và tablet theo web; chưa mở/thêm được người (T6.2–T6.5) |
 | U2 | S2 Form người mới | features/sca/components/ManualForm.tsx | app/add.tsx | ⚠ | Form rút gọn |
 | U3 | S3 Saved dossier | features/sca/components/SavedDossier.tsx | app/person/[id].tsx | ⚠ | Dossier 8 tab tự chế |
 | U4 | S4 Trợ lý AI | features/sca/components/assistant/ScaAssistantHost.tsx | components/FloatingChatBot.tsx; app/chat-ai.tsx | ⚠ | Chat nổi + màn chat-ai, không trợ lý SCA |
@@ -405,9 +405,9 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 | U16 | Tab library | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Lưu trong fields[] của dossier; web dùng bảng/API riêng |
 | U17 | Sheet Smart Input | features/sca/components/SmartInputCard.tsx | app/smart-input.tsx | ⚠ | Full screen, không sheet |
 | U18 | Sheet Quick Add | features/sca/components/ScaQuickAddSheet.tsx |  | ☐ | Chưa có |
-| U19 | PersonContextMenu | features/sca/components/PersonContextMenu.tsx | components/ActionSheet.tsx | ⚠ | ActionSheet thiếu mục |
-| U20 | ShareContactSheet | features/sca/components/ShareContactSheet.tsx |  | ☐ | Chưa có |
-| U21 | ContactsTransfer | features/sca/components/ContactsTransfer.tsx |  | ☐ | Chưa có |
+| U19 | PersonContextMenu | features/sca/components/PersonContextMenu.tsx | components/sca/PersonContextMenu.tsx | ⚠ | Đủ mục trên Expo web; chưa thử máy thật |
+| U20 | ShareContactSheet | features/sca/components/ShareContactSheet.tsx | components/sca/ShareContactSheet.tsx | ⚠ | Chạy trên Expo web; chưa thử máy thật |
+| U21 | ContactsTransfer | features/sca/components/ContactsTransfer.tsx | components/sca/ContactsTransfer.tsx | ⚠ | Chạy trên Expo web; chưa thử máy thật |
 | U22 | AnalyzeChoiceSheet | features/sca/components/AnalyzeChoiceSheet.tsx | components/AnalysisScopeSheet.tsx | ⚠ | Khác 3 lựa chọn web |
 | U23 | AnalysisReviewSheet | features/sca/components/AnalysisReviewSheet.tsx |  | ☐ | Chưa có |
 | U24 | PortraitPicker | features/sca/components/PortraitPicker.tsx | components/PortraitStrip.tsx | ⚠ | Chưa picker self/ai/confirmed |
