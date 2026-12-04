@@ -34,6 +34,20 @@ Nguyên nhân lệch chung: app gọi Supabase trực tiếp, dossier một bả
 | P2.5 | Lịch sử quân sư | `components/tabs/CounselPane.tsx` | ⚠ | Prompt/parser là `advisorCounsel`. Bản đã lưu vẫn JSON field `counsel_plans` vì chưa có bảng `sca_advisor_plans` |
 | P2.6 | Demo | `scripts/seedDossiers.ts` | ☑ | App không còn chế độ demo. Script bootstrap giữ dữ liệu mẫu |
 
+## T2.1 — Schema SCA trên Supabase local
+
+Migration `supabase/migrations/20261204120000_sca_web_schema.sql`. Đã `npx supabase start` và `npx supabase db reset` trên local (`127.0.0.1:54322`). Không `db push`, không đụng project thật. Không có `sca_owner_copies`, `sca_sync_peers`, `superadmin_copy_sca_owner`, `check_profile_access`. Cột `stage` giữ tới T2.3.
+
+| ID | Mục | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|
+| P3.1 | `sca_dossiers` thêm `source_key`, `ai_analysis` | migration T2.1 | ☑ | Unique `(owner_id, source_key)` khi `source_key` không null |
+| P3.2 | `sca_smart_profiles`, quality checks, merge history | migration T2.1 | ☑ | Status web gồm cả `smart_archived` |
+| P3.3 | `sca_advisor_plans` | migration T2.1 | ☑ | `authenticated` không có UPDATE |
+| P3.4 | `sca_network_notes`, `sca_library_items` | migration T2.1 | ☑ | RLS owner |
+| P3.5 | `sca_ui_translations` + `language` 7 mã | migration T2.1 | ☑ | Đọc: mọi user đăng nhập. Ghi: service role |
+| P3.6 | RPC phone + quick search | migration T2.1 | ⚠ | Phone dùng `profiles.disabled_at` vì app không có `status`/`blocked`. `sca_directory` tạm đọc `sca_dossiers` tới T2.2 |
+| P3.7 | Bucket `sca-files` | migration T2.1 | ☑ | Private, 50MB, mime như web. Path `{owner}/library/{dossier}/…` |
+
 ## A — Module /sca (160 hành động)
 
 ### S1 People list
