@@ -88,6 +88,8 @@ export function fieldsFromSaved(saved: ScaSavedField[]): ScaReviewField[] {
         continue;
       }
     }
+    // life_event has no blank row: without this its second saved line would overwrite the first.
+    filledRepeat.add(item.key);
     fields.push({
       id: `saved-${item.key}-${fields.length}`,
       key: item.key,

@@ -208,3 +208,22 @@ describe("applyProposals", () => {
     );
   });
 });
+
+describe("applyProposals with saved life events", () => {
+  it("keeps every one when a new event is accepted", () => {
+    const events = ["Ngày: 01/12/2026\nĂn trưa", "Ngày: 15/10/2026\nNhận giải"];
+    const added = "Ngày: 05/09/2026\nHội nghị";
+    const analysis: ScaAiAnalysis = {
+      generatedAt: "t",
+      proposals: [{ id: "e", key: "life_event", value: added, reason: "" }],
+      strengthLimits: { strengths: [], dependencies: [], limits: [], risks: [] },
+      counsel: { summary: "", options: [], avoid: [], nextQuestions: [] },
+      strategyPlan: { goals: [], customGoal: "", status: "", weGive: "", theyGive: "", actions: [] },
+    };
+    const result = applyProposals(events.map((value) => fact("life_event", value)), analysis, { accept: [{ id: "e" }], reject: [] });
+    assert.deepEqual(
+      result.fields.filter((field) => field.key === "life_event").map((field) => field.value),
+      [...events, added],
+    );
+  });
+});

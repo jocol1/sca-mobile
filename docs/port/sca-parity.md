@@ -213,7 +213,7 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 | A51 | Về Sources | features/sca/components/SavedDossier.tsx | app/sca/[id].tsx; components/sca/SavedDossier.tsx | ☑ | Kiểm trên Expo web + Supabase local: có confirm, POST dossiers/demote 200, về danh sách |
 | A52 | "AI thêm nhanh" khoá theo người (chỉ tab profile) | features/sca/components/SavedDossier.tsx |  | ☐ | Chờ Smart Input (T6.3); chưa hiện nút |
 | A53 | Phân tích AI 3 lựa chọn (dữ liệu hiện có / thêm thông tin / smart add) | features/sca/components/SavedDossier.tsx | components/sca/AnalyzeChoiceSheet.tsx | ⚠ | Mới 2/3 lựa chọn (Smart add chờ T6.3), chưa có mic. AI chưa cấu hình ở local nên chỉ thử được báo lỗi 503; chưa thử 'Thêm thông tin' |
-| A54 | Xem preview phân tích, tick đề xuất, áp dụng (PUT analyze accept), nhảy tới tab đích | features/sca/components/SavedDossier.tsx |  | ☐ | AnalysisReviewSheet làm cùng tab Library (T6.13) |
+| A54 | Xem preview phân tích, tick đề xuất, áp dụng (PUT analyze accept), nhảy tới tab đích | features/sca/components/SavedDossier.tsx | components/sca/AnalysisReviewSheet.tsx | ☑ | Thử với kết quả phân tích giả lập trong trình duyệt (máy local không có AI); lưu thật vào Supabase local |
 | A55 | Chọn hình mẫu lịch sử (self/ai/confirmed) | features/sca/components/SavedDossier.tsx | components/sca/PortraitStrip.tsx; components/sca/PortraitPicker.tsx | ⚠ | Kiểm trên Expo web + Supabase local: chọn vai trò + hình mẫu rồi ghim. AI đoán chưa thử (chưa cấu hình AI) |
 
 ### Tab Profile
@@ -316,24 +316,24 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 
 | ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| A117 | Upload file (init → signed upload → create) | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Ghi URI local vào field library_doc; không init → signed upload → create |
-| A118 | Thêm link (đọc ngày đăng `pageDate`) | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Thêm link dạng text; không đọc pageDate |
-| A119 | Dán từ clipboard | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa dán từ clipboard |
-| A120 | Thêm ghi chú/bài viết | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Thêm/sửa ghi chú bằng dòng fields |
-| A121 | Sửa item | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Thêm/sửa ghi chú bằng dòng fields |
-| A122 | Tìm | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tìm và lọc loại library |
-| A123 | Lọc loại (file, image, link, article, note) | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tìm và lọc loại library |
-| A124 | Ghim | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa ghim / AI tóm tắt / dùng làm avatar |
-| A125 | AI tóm tắt | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa ghim / AI tóm tắt / dùng làm avatar |
-| A126 | Dùng làm avatar | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa ghim / AI tóm tắt / dùng làm avatar |
-| A127 | Mở (signed URL) | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Mở URI local; không signed URL |
-| A128 | Tải xuống | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tải xuống |
-| A129 | Xoá (confirm) | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Xoá dòng fields; không DELETE library |
-| A130 | Tìm người trên web (theo tên/số ĐT) | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tìm web / thêm kết quả / phân tích item đã tick |
-| A131 | Thêm kết quả web | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tìm web / thêm kết quả / phân tích item đã tick |
-| A132 | Tick item rồi phân tích → AnalysisReviewSheet | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tìm web / thêm kết quả / phân tích item đã tick |
-| A133 | Thêm/sửa/xoá sự kiện đời | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | CRUD sự kiện đời trong fields |
-| A134 | Chấp nhận/từ chối đề xuất life_event | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa chấp nhận/từ chối đề xuất life_event |
+| A117 | Upload file (init → signed upload → create) | features/sca/components/LibraryTab.tsx | lib/sca/client/pickLibraryFile.ts | ☑ | Tải ảnh lên đã thử; chọn file tài liệu (PDF/Word) và trên máy thật chưa thử |
+| A118 | Thêm link (đọc ngày đăng `pageDate`) | features/sca/components/LibraryTab.tsx | components/sca/library/LibraryAddSheet.tsx | ☑ | Tự điền tiêu đề từ trang; ngày đăng gõ dd/mm/yyyy |
+| A119 | Dán từ clipboard | features/sca/components/LibraryTab.tsx | components/sca/library/LibraryAddSheet.tsx | ⚠ | Đã làm nút Dán ảnh (expo-clipboard), chưa thử được |
+| A120 | Thêm ghi chú/bài viết | features/sca/components/LibraryTab.tsx | components/sca/library/LibraryAddSheet.tsx | ☑ |  |
+| A121 | Sửa item | features/sca/components/LibraryTab.tsx | components/sca/library/LibraryEditSheet.tsx | ☑ | Ngày gõ dd/mm/yyyy thay ô chọn ngày |
+| A122 | Tìm | features/sca/components/LibraryTab.tsx | components/sca/panels/LibraryPanel.tsx | ☑ |  |
+| A123 | Lọc loại (file, image, link, article, note) | features/sca/components/LibraryTab.tsx | components/sca/panels/LibraryPanel.tsx | ☑ | Số đếm đúng; bấm lọc từng loại chưa thử |
+| A124 | Ghim | features/sca/components/LibraryTab.tsx | components/sca/library/LibraryRow.tsx | ☑ |  |
+| A125 | AI tóm tắt | features/sca/components/LibraryTab.tsx | components/sca/library/LibraryDetail.tsx | ⚠ | Máy local không có AI: chỉ thử được thông báo lỗi |
+| A126 | Dùng làm avatar | features/sca/components/LibraryTab.tsx | components/sca/library/LibraryDetail.tsx | ☑ | Đã ghi vào hồ sơ; ảnh không hiện ở local do link ký trỏ host nội bộ Docker |
+| A127 | Mở (signed URL) | features/sca/components/LibraryTab.tsx | components/sca/library/LibraryDetail.tsx | ⚠ | Link ký trả 200; chưa bấm mở trên máy thật |
+| A128 | Tải xuống | features/sca/components/LibraryTab.tsx | components/sca/library/LibraryDetail.tsx | ⚠ | Link tải trả 200 kèm attachment; chưa bấm tải trên máy thật |
+| A129 | Xoá (confirm) | features/sca/components/LibraryTab.tsx | components/sca/panels/LibraryPanel.tsx | ☑ |  |
+| A130 | Tìm người trên web (theo tên/số ĐT) | features/sca/components/LibraryTab.tsx | components/sca/library/LibraryWebSheet.tsx | ⚠ | Máy local không có AI: thử giao diện với kết quả giả lập và thông báo lỗi |
+| A131 | Thêm kết quả web | features/sca/components/LibraryTab.tsx | components/sca/library/LibraryWebSheet.tsx | ☑ | Với kết quả giả lập; lưu thật vào Supabase local |
+| A132 | Tick item rồi phân tích → AnalysisReviewSheet | features/sca/components/LibraryTab.tsx | components/sca/AnalysisReviewSheet.tsx | ⚠ | Chưa chạy với AI thật |
+| A133 | Thêm/sửa/xoá sự kiện đời | features/sca/components/LibraryTab.tsx | components/sca/library/PersonEventsBoard.tsx | ☑ |  |
+| A134 | Chấp nhận/từ chối đề xuất life_event | features/sca/components/LibraryTab.tsx | components/sca/panels/LibraryPanel.tsx | ☑ | Sửa lỗi core (web cũng bị): nhận đề xuất khi có từ 2 mốc làm mất mốc đầu |
 
 ### Trợ lý AI
 

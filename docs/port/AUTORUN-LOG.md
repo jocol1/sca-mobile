@@ -151,3 +151,11 @@ Tab Chiến lược quan hệ: mục tiêu, ghi chú, hiện trạng, kế hoạ
 
 - ☑ A95, A96, A99, A100, A102, A103. ⚠ A97 (web không còn ô), A98 (form riêng thay Task của CRM), A101 (chờ T6.16).
 - Các nút lưu bị khoá khi đang lưu để hai lần chạm liền không ghi đè nhau. Chưa thử: màn rộng, máy thật.
+
+## T6.13 — 2026-12-04
+
+Tab Tài liệu: danh sách, thêm (file, ảnh, link, bài báo, ghi chú, dán ảnh), sửa, xoá, ghim, tìm, lọc, tìm trên mạng, mốc sự kiện, bảng xem trước kết quả phân tích.
+
+- Thử trên Expo web 375px + Supabase local; AI giả lập trong trình duyệt cho tìm trên mạng và phân tích. Chưa thử: dán ảnh, chọn PDF/Word, mở/tải trên máy thật, màn rộng.
+- Sửa lỗi mất dữ liệu trong core (`fieldsFromSaved`, web cũng bị): hồ sơ có từ 2 `life_event` thì khi gộp đề xuất AI, mốc đầu bị đè. Thêm test, chạy `sync:core`. Web chưa sửa.
+- Link ký của storage ở local trỏ `kong:8000` nên ảnh xem trước/ảnh đại diện không hiện trên máy local.

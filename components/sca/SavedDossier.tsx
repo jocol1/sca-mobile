@@ -13,14 +13,17 @@ import { scaAlert, scaConfirm } from "@/lib/sca/confirm";
 import { SCA_RETIRED_KEYS, SCA_REVIEW_TABS, SCA_TAB_MODE } from "@/lib/sca/constants";
 import { editFieldAt, inlineRows } from "@/lib/sca/core/inlineEdit";
 import { tabForField } from "@/lib/sca/core/parseDraft";
+import { tabAfterLibraryAnalyze } from "@/lib/sca/core/strategyPlan";
 import { dossierHeadline, dossierMeta, dossierSubtitle } from "@/lib/sca/core/person";
 import { useTranslation } from "@/lib/sca/i18n/useTranslation";
 import { font, radius, tw } from "@/lib/sca/theme";
-import type { ScaDossier, ScaTabId } from "@/lib/sca/types";
+import type { ScaAiAnalysis, ScaDossier, ScaTabId } from "@/lib/sca/types";
+import { AnalysisReviewSheet } from "./AnalysisReviewSheet";
 import { AnalyzeChoiceSheet } from "./AnalyzeChoiceSheet";
 import { FavoriteStar } from "./FavoriteStar";
 import { InlineFieldRow } from "./inline/InlineFieldRow";
 import { HistoryPanel } from "./panels/HistoryPanel";
+import { LibraryPanel } from "./panels/LibraryPanel";
 import { MotivePanel } from "./panels/MotivePanel";
 import { StrategyPanel } from "./panels/StrategyPanel";
 import { PortraitStrip } from "./PortraitStrip";
@@ -33,7 +36,7 @@ import { AiProposalList } from "./tabs/AiProposalList";
 const keptInCache = () => {};
 
 /** Sections with a screen so far; the others join the nav as they are ported. */
-const PORTED: ReadonlySet<ScaTabId> = new Set<ScaTabId>(["profile", "history", "personality", "motive", "strategy"]);
+const PORTED: ReadonlySet<ScaTabId> = new Set<ScaTabId>(["profile", "history", "personality", "motive", "strategy", "library"]);
 const PORTED_TABS = SCA_REVIEW_TABS.filter((id) => PORTED.has(id));
 
 /** One person: header, section nav and the section's content. */
@@ -49,6 +52,10 @@ export function SavedDossier({ dossier, onBack }: { dossier: ScaDossier; onBack:
   const [demoting, setDemoting] = useState(false);
   /** A new key remounts the sheet fresh each opening. */
   const [analyzeSheet, setAnalyzeSheet] = useState({ open: false, key: 0 });
+  /** Result of analysing picked documents, shown before anything is kept. */
+  const [review, setReview] = useState<{ analysis: ScaAiAnalysis; documents: number } | null>(null);
+  /** Raised to open the library on its life-events pane. */
+  const [eventsFocus, setEventsFocus] = useState(0);
   const headline = dossierHeadline(dossier);
   const meta = dossierMeta(dossier);
   const proposals = ai.analysis?.proposals ?? [];
@@ -79,6 +86,20 @@ export function SavedDossier({ dossier, onBack }: { dossier: ScaDossier; onBack:
       scaAlert(err instanceof Error ? err.message : t("sca", "demoteToSource"));
       setDemoting(false);
     }
+  }
+
+  async function applyReview(analysis: ScaAiAnalysis, accept: string[]) {
+    // The ticked proposals go straight into the fields; then open the tab the first of them filled.
+    const ok = await ai.keepAnalysis(analysis, accept);
+    if (!ok) return false;
+    setReview(null);
+    const accepted = analysis.proposals.filter((proposal) => accept.includes(proposal.id));
+    const events = accepted.some((proposal) => proposal.key === "life_event");
+    if (events) setEventsFocus((n) => n + 1);
+    const first = accepted[0];
+    const next = events ? "library" : first ? tabForField(first.key) : tabAfterLibraryAnalyze({ ...analysis, proposals: [] });
+    if (next && PORTED.has(next)) setTab(next);
+    return true;
   }
 
   function panel() {
@@ -123,6 +144,19 @@ export function SavedDossier({ dossier, onBack }: { dossier: ScaDossier; onBack:
         <>
           {banner}
           <HistoryPanel {...shared} />
+        </>
+      );
+    }
+    if (tab === "library") {
+      return (
+        <>
+          {banner}
+          <LibraryPanel
+            key={eventsFocus}
+            {...shared}
+            eventsFocus={eventsFocus}
+            onAnalyze={(itemIds) => ai.analyze("", { itemIds, preview: true, onSuccess: (state) => state.analysis && setReview({ analysis: state.analysis, documents: itemIds.length }) })}
+          />
         </>
       );
     }
@@ -209,6 +243,15 @@ export function SavedDossier({ dossier, onBack }: { dossier: ScaDossier; onBack:
       >
         {panel()}
       </ScaDossierShell>
+      {review ? (
+        <AnalysisReviewSheet
+          key={review.analysis.generatedAt}
+          analysis={review.analysis}
+          documents={review.documents}
+          onDiscard={() => setReview(null)}
+          onApply={applyReview}
+        />
+      ) : null}
       <AnalyzeChoiceSheet
         key={analyzeSheet.key}
         open={analyzeSheet.open}
