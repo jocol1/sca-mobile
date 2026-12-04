@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ScaSavedField } from "../types";
 import { mentionedRows } from "./inlineEdit";
-import { mergeNetworkNotes, mergeNetworkPeople } from "./networkMerge";
+import { applyNetworkCleanup, mergeNetworkNotes, mergeNetworkPeople } from "./networkMerge";
 import { namesForSlot } from "./powerMap";
 
 const fact = (key: ScaSavedField["key"], value: string): ScaSavedField => ({ key, value, kind: "fact", excerpt: "" });
@@ -98,5 +98,20 @@ describe("mergeNetworkNotes", () => {
 
   it("skips when there is nothing to move", () => {
     assert.equal(mergeNetworkNotes("A", { personName: "A", highlight: "x", resources: "", note: "", company: "", title: "", sector: "", phone: "" }, undefined), null);
+  });
+});
+
+describe("emptied roles", () => {
+  const fields = [fact("alias", "An"), fact("approver", "Chị Bình"), fact("trusted", "Anh Dũng")];
+
+  it("junking the only person of a role leaves no blank row (the server rejects blank values)", () => {
+    const next = applyNetworkCleanup(fields, [], [{ kind: "network", name: "Anh Dũng" }]);
+    assert.deepEqual(next.map((field) => field.key), ["alias", "approver"]);
+  });
+
+  it("merging the only person of a role leaves no blank row", () => {
+    const next = mergeNetworkPeople(fields, { kind: "network", name: "Chị Bình" }, { kind: "network", name: "Anh Dũng" });
+    assert.ok(next.every((field) => field.value.trim()));
+    assert.deepEqual(namesForSlot(next, "trusted"), ["Chị Bình"]);
   });
 });

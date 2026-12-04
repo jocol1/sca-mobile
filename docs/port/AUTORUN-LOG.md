@@ -167,3 +167,12 @@ Tab AI Quân Sư: một người, hội đồng, trước gặp, sau gặp, lị
 - Thử trên Expo web 375px và 1280px + Supabase local. AI giả lập trong trình duyệt; lưu/mở/xoá phương án và ghi mốc lịch sử là ghi thật.
 - ☑ A104, A105, A107, A114–A116. ⚠ A106, A108–A113 (chưa thử AI thật).
 - Chưa thử: máy thật, "Phân tích tổng quát" khi có nội dung tư vấn.
+
+## T6.9 — 2026-12-04
+
+Tab Mạng lưới quan hệ: bản đồ 8 vai trò, danh sách người, người được nhắc, ghi chú từng người, gộp trùng, AI gộp & dọn.
+
+- Thử trên Expo web 375px + Supabase local; AI dọn dẹp giả lập trong trình duyệt, lưu là ghi thật.
+- Sửa: khối chọn vai trò tràn ngang; gộp/dọn người duy nhất của một vai trò để lại dòng rỗng làm server trả 400 (web dùng cùng core, đọc code thì cũng bị; không sửa web).
+- ⚠ A69, A72, A77, A80, A82, A84. ☐ A81 (chờ Quick Add T6.2).
+- Chưa thử: máy thật, chụm 2 ngón, khung rộng, AI điền ghi chú, mở người đã có hồ sơ.

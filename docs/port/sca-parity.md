@@ -248,22 +248,22 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 
 | ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| A69 | Pan/pinch/drag canvas | features/sca/components/inline/InlinePowerMap.tsx | app/power-map.tsx; lib/powerMap.ts | ⚠ | Pan/pinch SVG tự chế; không canvas InlinePowerMap |
-| A70 | Mở slot (8 slot: approver, respected, advisor, aligned, introducer, rival, trusted, influences; `above`→approver) | features/sca/components/inline/InlinePowerMap.tsx | components/tabs/RelationsPane.tsx; app/power-map.tsx | ⚠ | Liệt kê role trong fields; không 8 slot PowerSlotPanel |
-| A71 | Thêm người vào slot | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa thêm/sửa/xoá người trong slot, chưa Lưu/Huỷ bản đồ |
-| A72 | Sửa người trong slot | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa thêm/sửa/xoá người trong slot, chưa Lưu/Huỷ bản đồ |
-| A73 | Xoá người khỏi slot | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa thêm/sửa/xoá người trong slot, chưa Lưu/Huỷ bản đồ |
-| A74 | Lưu bản đồ | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa thêm/sửa/xoá người trong slot, chưa Lưu/Huỷ bản đồ |
-| A75 | Huỷ sửa | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa thêm/sửa/xoá người trong slot, chưa Lưu/Huỷ bản đồ |
-| A76 | Thêm người được nhắc | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa người được nhắc / đưa vào slot |
-| A77 | Sửa/xoá người được nhắc | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa người được nhắc / đưa vào slot |
-| A78 | Đưa người được nhắc vào slot | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa người được nhắc / đưa vào slot |
-| A79 | Gộp 2 người (`networkMerge.ts`) | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa gộp 2 người |
-| A80 | AI dọn dẹp (network-cleanup) | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa AI dọn mạng |
-| A81 | Tạo contact từ tên (quick add điền sẵn, 1 hoặc nhiều) | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa tạo contact từ tên trên bản đồ |
-| A82 | Mở dossier người đã biết | features/sca/components/inline/InlinePowerMap.tsx | app/power-map.tsx | ⚠ | Chạm node để đổi tâm; không mở dossier người đã biết |
-| A83 | Sửa network notes (highlight, resources, note, company, title, sector, phone | PUT network-notes) |  | ☐ | Chưa sửa network notes (PUT network-notes) |
-| A84 | Kéo giãn độ rộng list (lưu storage); tên được tách tự động `useMentionSplit` | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa kéo rộng list / useMentionSplit |
+| A69 | Pan/pinch/drag canvas | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/PowerCanvas.tsx | ⚠ | Kéo, nút phóng to, toàn màn hình đã thử trên web; chụm 2 ngón chưa thử máy thật |
+| A70 | Mở slot (8 slot: approver, respected, advisor, aligned, introducer, rival, trusted, influences; `above`→approver) | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/SlotPanel.tsx | ☑ | 8 vai trò; danh sách trượt từ dưới, màn rộng thì nằm cạnh |
+| A71 | Thêm người vào slot | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/SlotPanel.tsx | ☑ | Gõ tên hoặc chọn từ danh bạ |
+| A72 | Sửa người trong slot | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/PersonRow.tsx | ⚠ | Sửa tên người chưa có hồ sơ; chưa thử sửa người đã lưu |
+| A73 | Xoá người khỏi slot | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/PersonRow.tsx | ☑ |  |
+| A74 | Lưu bản đồ | features/sca/components/inline/InlinePowerMap.tsx | components/sca/panels/RelationsPanel.tsx | ☑ |  |
+| A75 | Huỷ sửa | features/sca/components/inline/InlinePowerMap.tsx | components/sca/panels/RelationsPanel.tsx | ☑ |  |
+| A76 | Thêm người được nhắc | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/MentionTools.tsx | ☑ |  |
+| A77 | Sửa/xoá người được nhắc | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/MentionTools.tsx | ⚠ | Sửa đã thử; xoá chưa thử |
+| A78 | Đưa người được nhắc vào slot | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/MentionTools.tsx | ☑ |  |
+| A79 | Gộp 2 người (`networkMerge.ts`) | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/MergeSheet.tsx | ☑ | Sửa lỗi dòng vai trò rỗng làm server từ chối lưu |
+| A80 | AI dọn dẹp (network-cleanup) | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/CleanupSheet.tsx | ⚠ | Đúng API network-cleanup; thử bằng phản hồi AI giả, lưu thật |
+| A81 | Tạo contact từ tên (quick add điền sẵn, 1 hoặc nhiều) | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Ẩn nút tạo contact từ tên cho tới khi có Quick Add (T6.2) |
+| A82 | Mở dossier người đã biết | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/SlotPanel.tsx | ⚠ | Chưa thử với người đã có hồ sơ |
+| A83 | Sửa network notes (highlight, resources, note, company, title, sector, phone | PUT network-notes) | components/sca/power/PersonNotes.tsx | ☑ | AI điền hộ chưa thử; chưa có Smart Add và mic |
+| A84 | Kéo giãn độ rộng list (lưu storage); tên được tách tự động `useMentionSplit` | features/sca/components/inline/InlinePowerMap.tsx | components/sca/power/PowerResources.tsx | ⚠ | Kéo vạch chia (≥680px) và useMentionSplit chưa thử |
 
 ### Tab History
 

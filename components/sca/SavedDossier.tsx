@@ -26,6 +26,7 @@ import { AdvisorPanel } from "./panels/AdvisorPanel";
 import { HistoryPanel } from "./panels/HistoryPanel";
 import { LibraryPanel } from "./panels/LibraryPanel";
 import { MotivePanel } from "./panels/MotivePanel";
+import { RelationsPanel } from "./panels/RelationsPanel";
 import { StrategyPanel } from "./panels/StrategyPanel";
 import { PortraitStrip } from "./PortraitStrip";
 import { ProfileTab } from "./ProfileTab";
@@ -36,8 +37,8 @@ import { AiProposalList } from "./tabs/AiProposalList";
 /** The query cache is the source of truth, so a save needs no local copy. */
 const keptInCache = () => {};
 
-/** Sections with a screen so far; the others join the nav as they are ported. */
-const PORTED: ReadonlySet<ScaTabId> = new Set<ScaTabId>(["profile", "history", "personality", "motive", "strategy", "counsel", "library"]);
+/** Every section of the web dossier has its screen. */
+const PORTED: ReadonlySet<ScaTabId> = new Set<ScaTabId>(["profile", "history", "personality", "motive", "relations", "strategy", "counsel", "library"]);
 const PORTED_TABS = SCA_REVIEW_TABS.filter((id) => PORTED.has(id));
 
 /** One person: header, section nav and the section's content. */
@@ -166,6 +167,14 @@ export function SavedDossier({ dossier, onBack }: { dossier: ScaDossier; onBack:
         <>
           {banner}
           <AdvisorPanel key={dossier.id} {...shared} />
+        </>
+      );
+    }
+    if (tab === "relations") {
+      return (
+        <>
+          {banner}
+          <RelationsPanel key={dossier.id} {...shared} />
         </>
       );
     }

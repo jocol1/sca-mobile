@@ -29,14 +29,15 @@ export function ScaSwipeTabs({ tabs, active, onChange, children }: ScaSwipeTabsP
   const swipe = useMemo(
     () =>
       PanResponder.create({
-        onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 24 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 2,
+        // The relationship map is dragged sideways itself (`data-sca-no-swipe` on the web).
+        onMoveShouldSetPanResponder: (_, gesture) => active !== "relations" && Math.abs(gesture.dx) > 24 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 2,
         onPanResponderRelease: (_, gesture) => {
           if (Math.abs(gesture.dx) <= 80) return;
           const target = gesture.dx < 0 ? next : previous;
           if (target) onChange(target);
         },
       }),
-    [next, previous, onChange],
+    [active, next, previous, onChange],
   );
 
   const arrow = (Arrow: typeof ChevronLeft, label: string, target: ScaTabId | undefined) => (

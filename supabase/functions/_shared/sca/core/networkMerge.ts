@@ -19,6 +19,9 @@ function dropMentioned(fields: ScaSavedField[], drop: Extract<NetworkMergeTarget
   return row ? editMentionedAt(fields, row, "") : fields;
 }
 
+/** A role that lost its only person must not stay as a blank row: saving rejects blank values. */
+const filled = (fields: ScaSavedField[]) => fields.filter((field) => field.value.trim());
+
 /** Keep one person on the map / mentioned list; the other is removed. Network roles of the dropped person move onto the kept one. */
 export function mergeNetworkPeople(fields: ScaSavedField[], keep: NetworkMergeTarget, drop: NetworkMergeTarget): ScaSavedField[] {
   if (sameTarget(keep, drop)) return fields;
@@ -30,12 +33,12 @@ export function mergeNetworkPeople(fields: ScaSavedField[], keep: NetworkMergeTa
   if (keep.kind === "network") {
     for (const slot of dropSlots) next = addNameToPowerSlot(next, slot, keep.name);
   }
-  return next;
+  return filled(next);
 }
 
 /** Take one person off the map or the mentioned list. */
 export function removeNetworkTarget(fields: ScaSavedField[], target: NetworkMergeTarget): ScaSavedField[] {
-  return target.kind === "mentioned" ? dropMentioned(fields, target) : removePowerName(fields, target.name);
+  return filled(target.kind === "mentioned" ? dropMentioned(fields, target) : removePowerName(fields, target.name));
 }
 
 /** The confirmed "AI gộp & dọn" plan in one go: each group merged into the person kept, then the junk lines removed. */
