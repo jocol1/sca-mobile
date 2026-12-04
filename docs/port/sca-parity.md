@@ -239,10 +239,10 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 
 | ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| A65 | Gọi | features/sca/components/MotiveNeedsPyramid.tsx |  | ☐ | Tab Motive không có nút gọi |
-| A66 | Mở Zalo (`zaloHref`) | features/sca/components/MotiveNeedsPyramid.tsx |  | ☐ | Tab Motive không mở Zalo. zaloHref chỉ nằm ở ContactActions (profile/nguồn) |
-| A67 | Sửa tầng tháp nhu cầu + tag + note | features/sca/components/MotiveNeedsPyramid.tsx | components/tabs/MotivePane.tsx; lib/motiveNeeds.ts | ⚠ | Tháp tag+note tự viết, lưu fields; không MotiveNeedsPyramid web |
-| A68 | Áp dụng gợi ý động lực AI (merge rồi reject proposals) | features/sca/components/MotiveNeedsPyramid.tsx |  | ☐ | Chưa áp dụng gợi ý động lực AI rồi reject proposals |
+| A65 | Gọi | features/sca/components/MotiveNeedsPyramid.tsx | components/sca/MotiveHeaderCard.tsx | ⚠ | Dùng tel:, chưa thử trên máy thật |
+| A66 | Mở Zalo (`zaloHref`) | features/sca/components/MotiveNeedsPyramid.tsx | components/sca/MotiveHeaderCard.tsx | ⚠ | Mở zalo.me, chưa thử trên máy thật |
+| A67 | Sửa tầng tháp nhu cầu + tag + note | features/sca/components/MotiveNeedsPyramid.tsx | components/sca/MotiveNeedsPyramid.tsx | ☑ | Expo web 375px + Supabase local: tick, ghi chú. Không có cột trục dọc ở màn rộng; đóng '⋯' bằng nút ‹ (web bấm ra ngoài) |
+| A68 | Áp dụng gợi ý động lực AI (merge rồi reject proposals) | features/sca/components/MotiveNeedsPyramid.tsx | components/sca/panels/MotivePanel.tsx | ☑ | Với đề xuất nạp sẵn. Lưu xong mới bỏ đề xuất (web chạy song song, thử ở app thì mất dữ liệu) |
 
 ### Tab Relations
 
@@ -397,7 +397,7 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 | U8 | S8 Cài đặt ngôn ngữ | features/sca/i18n/ScaLanguageSettings.tsx | app/(app)/settings.tsx | ⚠ | 2 ngôn ngữ |
 | U9 | Tab profile | features/sca/components/ProfileTab.tsx | components/sca/ProfileTab.tsx | ⚠ | Chạy trên Expo web 375px và 800px; chưa thử máy thật |
 | U10 | Tab personality | features/sca/components/PsychInbox.tsx | components/sca/PsychInbox.tsx | ⚠ | Chạy trên Expo web 375px và 800px; chưa thử máy thật |
-| U11 | Tab motive | features/sca/components/MotiveNeedsPyramid.tsx | components/tabs/MotivePane.tsx | ⚠ | Tháp tự viết |
+| U11 | Tab motive | features/sca/components/MotiveNeedsPyramid.tsx | components/sca/panels/MotivePanel.tsx | ⚠ | Chạy trên Expo web; chưa thử máy thật |
 | U12 | Tab relations | features/sca/components/inline/InlinePowerMap.tsx | components/tabs/RelationsPane.tsx; app/power-map.tsx | ⚠ | Không power map 8 slot |
 | U13 | Tab history | features/sca/components/HistoryPane.tsx | components/tabs/HistoryPane.tsx | ⚠ | Lưu trong fields[] của dossier; web dùng bảng/API riêng |
 | U14 | Tab strategy | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx | ⚠ | JSON trong field strategy |

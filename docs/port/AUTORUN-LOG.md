@@ -131,3 +131,9 @@ Kiểm trên Expo web (375px và 800px) + Supabase local, đề xuất AI nạp 
 - ⚠ A48, A63, A64, U3, U10 — xem parity.
 
 `npx tsc --noEmit` pass. `npm test`: 317 pass. `npx expo lint`: vẫn 3 error / 6 warning cũ.
+
+## T6.8 — 2026-12-04
+
+Tab Động cơ & lợi ích (thẻ đầu trang, tháp 6 tầng, dòng "Mối quan tâm" theo ngày, đề xuất AI). Sửa một lỗi đua: "Áp dụng gợi ý" lưu field và bỏ đề xuất cùng lúc làm mất field (web có cùng cách gọi).
+
+- ☑ A67, A68. ⚠ A65, A66, U11.

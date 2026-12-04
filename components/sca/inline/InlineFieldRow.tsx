@@ -1,9 +1,11 @@
-import { Check, X } from "lucide-react-native";
+import { Check, Plus, X } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useMdUp } from "@/hooks/sca/useMdUp";
-import { SCA_VALUE_MAX } from "@/lib/sca/constants";
+import { SCA_DATED_KEYS, SCA_VALUE_MAX } from "@/lib/sca/constants";
 import type { ScaInlineRow } from "@/lib/sca/core/inlineEdit";
+import { scaTodayDate } from "@/lib/sca/core/prompt";
+import { readHistoryEntry, writeHistoryEntry } from "@/lib/sca/core/review";
 import { SCA_FIELD_INPUT } from "@/lib/sca/fieldInput";
 import { SCA_FIELD_SUGGESTIONS } from "@/lib/sca/fieldSuggestions";
 import { useTranslation } from "@/lib/sca/i18n/useTranslation";
@@ -23,7 +25,7 @@ type InlineFieldRowProps = {
 
 /**
  * One field on the view screen: tap the name or the value to edit in place; Lưu saves the dossier.
- * Dated rows (history, priorities) and phone rows are added with the first tab that shows them.
+ * Dated keys (current priorities) are entries with a date; the last, blank row adds a new one.
  */
 export function InlineFieldRow({ row, saving, onSave }: InlineFieldRowProps) {
   const { t } = useTranslation();
@@ -33,15 +35,25 @@ export function InlineFieldRow({ row, saving, onSave }: InlineFieldRowProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(row.value);
   const spec = SCA_FIELD_INPUT[row.key];
-  const label = t("sca", `field_${row.key}`);
-  const shown = row.value;
+  const dated = SCA_DATED_KEYS.has(row.key);
+  const adding = dated && row.index === null;
+  const label = adding ? t("sca", row.key === "priority" ? "addPriority" : "addHistory") : t("sca", `field_${row.key}`);
+  const entry = readHistoryEntry(draft);
+  const saved = readHistoryEntry(row.value);
+  const shown = dated ? [saved.when, saved.note.trim()].filter(Boolean).join(" · ") : row.value;
 
   function open() {
-    setDraft(row.value);
+    // A new priority is "as of today" unless the user changes the date.
+    setDraft(row.index === null && row.key === "priority" ? writeHistoryEntry(scaTodayDate(), "") : row.value);
     setEditing(true);
   }
 
   async function submit() {
+    // A new dated row with only its date is nothing to save.
+    if (adding && !entry.note.trim()) {
+      setEditing(false);
+      return;
+    }
     if (await onSave(draft)) setEditing(false);
   }
 
@@ -57,6 +69,26 @@ export function InlineFieldRow({ row, saving, onSave }: InlineFieldRowProps) {
           <FieldQuestion fieldKey={row.key} />
           {comm ? (
             <CommunicationProfileEditor value={draft} onChange={setDraft} />
+          ) : dated ? (
+            <>
+              <ScaTextInput
+                accessibilityLabel={t("sca", "historyDate")}
+                value={entry.when}
+                onChangeText={(when) => setDraft(writeHistoryEntry(when, entry.note))}
+                placeholder={t("sca", "historyDatePh")}
+                maxLength={40}
+              />
+              <ScaTextInput
+                autoFocus
+                accessibilityLabel={t("sca", "historyNote")}
+                value={entry.note}
+                onChangeText={(note) => setDraft(writeHistoryEntry(entry.when, note))}
+                placeholder={t("sca", "historyNotePh")}
+                minRows={3}
+                maxLength={SCA_VALUE_MAX}
+              />
+              <FieldSuggestionChips fieldKey={row.key} value={entry.note} onChange={(note) => setDraft(writeHistoryEntry(entry.when, note))} />
+            </>
           ) : (
             <>
               <ScaTextInput autoFocus accessibilityLabel={label} value={draft} onChangeText={setDraft} minRows={spec.variant === "area" ? (spec.rows ?? 4) : 1} maxLength={SCA_VALUE_MAX} />
@@ -73,9 +105,10 @@ export function InlineFieldRow({ row, saving, onSave }: InlineFieldRowProps) {
   }
 
   const heading = (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={open} hitSlop={6} style={styles.heading}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={open} hitSlop={6} style={[styles.heading, adding && styles.headingAdd]}>
       <Text style={mdUp ? styles.bandText : styles.phoneLabel}>{label}</Text>
       {shown && row.kind === "hypothesis" ? <AiGuessChip excerpt={row.excerpt} /> : null}
+      {adding ? <Plus size={16} color={tw.slate500} style={styles.plus} /> : null}
     </Pressable>
   );
 
@@ -90,7 +123,7 @@ export function InlineFieldRow({ row, saving, onSave }: InlineFieldRowProps) {
             {shown ? null : <FieldQuestion fieldKey={row.key} />}
             <CommunicationProfileView value={row.value} />
           </Pressable>
-        ) : SCA_FIELD_SUGGESTIONS[row.key] ? (
+        ) : !dated && SCA_FIELD_SUGGESTIONS[row.key] ? (
           <>
             {shown ? null : (
               <Pressable accessibilityRole="button" onPress={open}>
@@ -101,7 +134,7 @@ export function InlineFieldRow({ row, saving, onSave }: InlineFieldRowProps) {
           </>
         ) : (
           <Pressable accessibilityRole="button" onPress={open}>
-            <Text style={shown ? styles.value : styles.empty}>{shown || t("sca", "emptyYet")}</Text>
+            {!shown && row.key === "priority" ? <FieldQuestion fieldKey={row.key} /> : <Text style={shown ? styles.value : styles.empty}>{shown || t("sca", "emptyYet")}</Text>}
           </Pressable>
         )}
       </View>
@@ -117,6 +150,8 @@ const styles = StyleSheet.create({
   bandText: { fontFamily: font.bold, fontSize: 16, color: tw.slate900 },
   phoneLabel: { fontFamily: font.medium, fontSize: 13, color: tw.slate500 },
   heading: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  headingAdd: { minHeight: 32 },
+  plus: { marginLeft: "auto" },
   body: { paddingHorizontal: 16, paddingVertical: 12 },
   phoneBody: { paddingHorizontal: 12, paddingBottom: 8 },
   value: { fontFamily: font.regular, fontSize: 15, lineHeight: 22, color: tw.slate800 },
