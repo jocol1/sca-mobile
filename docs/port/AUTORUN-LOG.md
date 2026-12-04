@@ -62,3 +62,13 @@ Route `/sai` thêm contacts CRUD, groups/:id + members, duplicates/ignore, relat
 - ☐ C-42–C-48, C-50, C-52, C-56, C-57, C-59–C-65, C-72–C-82, C-89–C-96, C-98–C-101 — avatar, share, bulk-delete, tags, scan, chat, storage, export. Để tiếp vì màn hình Phase 6 mới gọi.
 
 `deno check` sạch. Deno test không `--no-check`: 12 pass. `npx tsc --noEmit` pass. `npm test`: 315 pass.
+
+## T3.4 — 2026-12-04 14:35
+
+`supabase/functions/sca-api/routes_test.ts` cùng `app_test.ts`. Deno test cả thư mục, không `--no-check`: 15 pass.
+
+- ☑ 401 đúng `SCA_UNAUTH_JSON` cho dossiers, extract, search, i18n và các GET/POST `/sai` chính.
+- ☑ Validate: extract rỗng, search rỗng, contact thiếu tên, note thiếu nội dung, follow-up thiếu field, import rỗng / quá 1000, i18n thiếu lang.
+- ☑ Happy shape: directory `{rows,total}`, notes `{notes:[]}`, contact `{id,source,source_ref}`, dashboard/groups/follow-ups/settings/integrations 200 với DB giả.
+- ⚠ Route AI (analyze, assistant, advisor, library summarize) chỉ có 401/validate hoặc fetch giả ở `app_test.ts`, chưa so JSON với web trên DB thật.
+- ☐ Route SAI chưa port (scan, chat, storage, avatar, bulk-delete) không có test.
