@@ -542,6 +542,7 @@ export const sca = {
   historyUpcoming: { default: "Lịch sắp tới", en: "Upcoming", vi: "Lịch sắp tới" },
   historyUpcomingCreate: { default: "Tạo lịch", en: "New event", vi: "Tạo lịch" },
   historyUpcomingEmpty: { default: "Chưa có lịch hẹn hay việc sắp tới. Bấm Tạo lịch, hoặc Thêm việc ở Chiến lược quan hệ.", en: "No upcoming events or tasks. Tap New event, or add a task on Relationship strategy.", vi: "Chưa có lịch hẹn hay việc sắp tới. Bấm Tạo lịch, hoặc Thêm việc ở Chiến lược quan hệ." },
+  historyUpcomingEmptyNoCreate: { default: "Chưa có lịch hẹn hay việc sắp tới. Thêm việc ở Chiến lược quan hệ.", en: "No upcoming events or tasks. Add a task on Relationship strategy.", vi: "Chưa có lịch hẹn hay việc sắp tới. Thêm việc ở Chiến lược quan hệ." },
   historyUpcomingTask: { default: "Việc", en: "Task", vi: "Việc" },
   historyUpcomingNoDate: { default: "Chưa đặt ngày", en: "No date yet", vi: "Chưa đặt ngày" },
   historyUpcomingLoading: { default: "Đang tải lịch…", en: "Loading calendar…", vi: "Đang tải lịch…" },

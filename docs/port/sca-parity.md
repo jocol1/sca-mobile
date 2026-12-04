@@ -269,16 +269,16 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 
 | ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| A85 | Thêm mốc thân thiết | features/sca/components/HistoryPane.tsx | components/tabs/HistoryPane.tsx | ⚠ | Thêm dòng chữ upcoming/history vào fields; không RelationMilestoneSheet |
-| A86 | Sửa mốc | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa sửa mốc |
-| A87 | "AI phân tích" xu hướng (relation-trend, lưu dòng `#ai/`) | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa AI phân tích xu hướng |
-| A88 | Thêm tương tác (meet/call/message/email/other) | features/sca/components/HistoryPane.tsx | components/tabs/HistoryPane.tsx | ⚠ | Thêm dòng tự do; không loại meet/call/message/email/other |
-| A89 | Sửa | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa sửa tương tác |
-| A90 | Xoá | features/sca/components/HistoryPane.tsx | components/tabs/HistoryPane.tsx | ⚠ | Xoá dòng fields, không confirm |
-| A91 | Tìm tương tác | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa tìm tương tác |
-| A92 | Lọc theo loại | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa lọc theo loại |
-| A93 | Chuyển tương tác sang sự kiện đời | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa chuyển tương tác sang sự kiện đời |
-| A94 | Tạo sự kiện lịch từ cuộc gặp sắp tới | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa tạo sự kiện lịch từ cuộc gặp sắp tới |
+| A85 | Thêm mốc thân thiết | features/sca/components/HistoryPane.tsx | components/sca/history/RelationMilestoneSheet.tsx | ☑ | Expo web 375px + Supabase local. Ngày gõ tay dd/mm/yyyy (chưa có bộ chọn ngày) |
+| A86 | Sửa mốc | features/sca/components/HistoryPane.tsx |  | ⚠ | Web không có đường vào sửa mốc (SavedDossier chỉ nối nút thêm) nên app cũng không có |
+| A87 | "AI phân tích" xu hướng (relation-trend, lưu dòng `#ai/`) | features/sca/components/HistoryPane.tsx | components/sca/history/RelationTimelineBoard.tsx | ⚠ | Gọi đúng endpoint, hiện lỗi khi chưa cấu hình AI; chưa thử với AI thật. App ghi nhận xét lên dữ liệu mới nhất |
+| A88 | Thêm tương tác (meet/call/message/email/other) | features/sca/components/HistoryPane.tsx | components/sca/history/HistoryBoard.tsx | ☑ | Expo web + Supabase local |
+| A89 | Sửa | features/sca/components/HistoryPane.tsx | components/sca/history/HistoryBoard.tsx | ☑ |  |
+| A90 | Xoá | features/sca/components/HistoryPane.tsx | components/sca/history/HistoryBoard.tsx | ☑ | Không hỏi lại, giống web |
+| A91 | Tìm tương tác | features/sca/components/HistoryPane.tsx | components/sca/history/HistoryBoard.tsx | ☑ |  |
+| A92 | Lọc theo loại | features/sca/components/HistoryPane.tsx | components/sca/history/HistoryBoard.tsx | ☑ |  |
+| A93 | Chuyển tương tác sang sự kiện đời | features/sca/components/HistoryPane.tsx | components/sca/panels/HistoryPanel.tsx | ☑ | Một lần lưu, giữ ngày và nội dung |
+| A94 | Tạo sự kiện lịch từ cuộc gặp sắp tới | features/sca/components/HistoryPane.tsx | components/sca/history/UpcomingMeetings.tsx | ⚠ | Ẩn nút tạo/sửa lịch tới khi có màn cuộc gặp (T6.16); lịch đã có và việc từ Chiến lược vẫn hiện |
 
 ### Tab Strategy
 

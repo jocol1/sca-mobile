@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMdUp } from "@/hooks/sca/useMdUp";
-import { SCA_TAB_ICONS, scaTabFillsPane } from "@/lib/sca/chrome";
+import { SCA_TAB_ICONS, scaTabEdgeToEdge, scaTabFillsPane } from "@/lib/sca/chrome";
 import { useTranslation } from "@/lib/sca/i18n/useTranslation";
 import { font, radius, tw } from "@/lib/sca/theme";
 import type { ScaTabId } from "@/lib/sca/types";
@@ -52,7 +52,7 @@ export function ScaDossierShell({ tabs, tab, onTab, percent, title, subtitle, on
 
   const pad = { paddingBottom: insets.bottom + 16 };
   const content = scaTabFillsPane(tab) ? (
-    <View style={[styles.fill, styles.pane, mdUp && styles.paneWide, pad]}>{children}</View>
+    <View style={[styles.fill, !scaTabEdgeToEdge(tab) && [styles.pane, mdUp && styles.paneWide, pad]]}>{children}</View>
   ) : (
     <ScrollView key={tab} style={styles.fill} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.pane, mdUp && styles.paneWide, styles.column, pad]}>
       {children}

@@ -137,3 +137,10 @@ Kiểm trên Expo web (375px và 800px) + Supabase local, đề xuất AI nạp 
 Tab Động cơ & lợi ích (thẻ đầu trang, tháp 6 tầng, dòng "Mối quan tâm" theo ngày, đề xuất AI). Sửa một lỗi đua: "Áp dụng gợi ý" lưu field và bỏ đề xuất cùng lúc làm mất field (web có cùng cách gọi).
 
 - ☑ A67, A68. ⚠ A65, A66, U11.
+
+## T6.10 — 2026-12-04
+
+Tab Xu hướng quan hệ: biểu đồ (react-native-svg), thêm mốc, AI nhận xét, Lịch sắp tới / Lịch sử (ghi, sửa, xoá, tìm, lọc, chuyển sang Mốc sự kiện).
+
+- ☑ A85, A88–A93. ⚠ A86 (web cũng không có), A87 (chưa có AI thật), A94 (chờ T6.16; thêm chuỗi historyUpcomingEmptyNoCreate vì câu của web nhắc nút Tạo lịch).
+- Chưa thử: màn rộng, máy thật.
