@@ -159,3 +159,11 @@ Tab Tài liệu: danh sách, thêm (file, ảnh, link, bài báo, ghi chú, dán
 - Thử trên Expo web 375px + Supabase local; AI giả lập trong trình duyệt cho tìm trên mạng và phân tích. Chưa thử: dán ảnh, chọn PDF/Word, mở/tải trên máy thật, màn rộng.
 - Sửa lỗi mất dữ liệu trong core (`fieldsFromSaved`, web cũng bị): hồ sơ có từ 2 `life_event` thì khi gộp đề xuất AI, mốc đầu bị đè. Thêm test, chạy `sync:core`. Web chưa sửa.
 - Link ký của storage ở local trỏ `kong:8000` nên ảnh xem trước/ảnh đại diện không hiện trên máy local.
+
+## T6.12 — 2026-12-04
+
+Tab AI Quân Sư: một người, hội đồng, trước gặp, sau gặp, lịch sử phương án, phân tích tổng quát. `ScaSheet` thêm `tone="parchment"`.
+
+- Thử trên Expo web 375px và 1280px + Supabase local. AI giả lập trong trình duyệt; lưu/mở/xoá phương án và ghi mốc lịch sử là ghi thật.
+- ☑ A104, A105, A107, A114–A116. ⚠ A106, A108–A113 (chưa thử AI thật).
+- Chưa thử: máy thật, "Phân tích tổng quát" khi có nội dung tư vấn.

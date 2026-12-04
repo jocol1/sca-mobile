@@ -298,19 +298,19 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 
 | ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| A104 | Chọn mode (single, council, prep, after) | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx; lib/advisors.ts; lib/advisorAnalyze.ts | ⚠ | Mode/12 quân sư/5 bước gọi ai-chat rồi ghi fields; không API advisor/* |
-| A105 | Chọn 1 trong 12 quân sư (mặc định gia_hu) | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx; lib/advisors.ts; lib/advisorAnalyze.ts | ⚠ | Mode/12 quân sư/5 bước gọi ai-chat rồi ghi fields; không API advisor/* |
-| A106 | Phân tích 5 bước | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx; lib/advisors.ts; lib/advisorAnalyze.ts | ⚠ | Mode/12 quân sư/5 bước gọi ai-chat rồi ghi fields; không API advisor/* |
-| A107 | Thêm ghi chú riêng vào bước | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | Ghi chú bước và kế hoạch nằm trong fields |
-| A108 | Tạo kế hoạch | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | Ghi chú bước và kế hoạch nằm trong fields |
-| A109 | AI gợi ý quân sư | features/sca/components/advisor/AdvisorTab.tsx |  | ☐ | Chưa AI gợi ý quân sư |
-| A110 | Hội đồng 2–3 người (mặc định gia_hu + ton_quyen) | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | UI hội đồng; không POST advisor/council |
-| A111 | Kế hoạch hội đồng | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | UI hội đồng; không POST advisor/council |
-| A112 | Brief chuẩn bị gặp + copy | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | Brief chuẩn bị tự viết; không meeting-brief, không copy |
-| A113 | Ghi chú sau gặp (tuỳ chọn thêm thành dòng lịch sử) | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | Ghi chú sau gặp local; không API after |
-| A114 | Lưu kế hoạch | features/sca/components/advisor/AdvisorTab.tsx | lib/counselHistory.ts; components/tabs/CounselPane.tsx | ⚠ | Lịch sử trong fields; không sca_advisor_plans |
-| A115 | Mở danh sách/1 kế hoạch đã lưu | features/sca/components/advisor/AdvisorTab.tsx | lib/counselHistory.ts; components/tabs/CounselPane.tsx | ⚠ | Lịch sử trong fields; không sca_advisor_plans |
-| A116 | Xoá kế hoạch đã lưu | features/sca/components/advisor/AdvisorTab.tsx | lib/counselHistory.ts; components/tabs/CounselPane.tsx | ⚠ | Lịch sử trong fields; không sca_advisor_plans |
+| A104 | Chọn mode (single, council, prep, after) | features/sca/components/advisor/AdvisorTab.tsx | components/sca/panels/AdvisorPanel.tsx | ☑ | 4 chế độ; ≥832px danh sách quân sư nằm cạnh trang |
+| A105 | Chọn 1 trong 12 quân sư (mặc định gia_hu) | features/sca/components/advisor/AdvisorTab.tsx | components/sca/advisor/AdvisorPicker.tsx | ☑ | Điện thoại chọn trong bảng trượt; lý do AI gợi ý hiện dưới tên (không có hover) |
+| A106 | Phân tích 5 bước | features/sca/components/advisor/AdvisorTab.tsx | components/sca/advisor/AdvisorSteps.tsx | ⚠ | Đúng API advisor/analyze; local chưa cấu hình AI nên thử bằng phản hồi giả |
+| A107 | Thêm ghi chú riêng vào bước | features/sca/components/advisor/AdvisorTab.tsx | components/sca/advisor/AdvisorSteps.tsx | ☑ | Ghi chú đi kèm khi tạo kế hoạch |
+| A108 | Tạo kế hoạch | features/sca/components/advisor/AdvisorTab.tsx | components/sca/advisor/AdvisorPlan.tsx | ⚠ | Đúng API advisor/plan; chưa thử AI thật |
+| A109 | AI gợi ý quân sư | features/sca/components/advisor/AdvisorTab.tsx | components/sca/advisor/AdvisorPicker.tsx | ⚠ | Đúng API advisor/suggest; chưa thử AI thật |
+| A110 | Hội đồng 2–3 người (mặc định gia_hu + ton_quyen) | features/sca/components/advisor/AdvisorTab.tsx | components/sca/advisor/AdvisorCouncilPanel.tsx | ⚠ | Đúng API advisor/council; chưa thử AI thật |
+| A111 | Kế hoạch hội đồng | features/sca/components/advisor/AdvisorTab.tsx | components/sca/advisor/AdvisorCouncilPanel.tsx | ⚠ | Đúng API advisor/council/plan; chưa thử AI thật |
+| A112 | Brief chuẩn bị gặp + copy | features/sca/components/advisor/AdvisorTab.tsx | components/sca/advisor/AdvisorPrepPanel.tsx | ⚠ | Thời điểm gõ dd/mm/yyyy hh:mm; copy bằng expo-clipboard; chưa thử AI thật |
+| A113 | Ghi chú sau gặp (tuỳ chọn thêm thành dòng lịch sử) | features/sca/components/advisor/AdvisorTab.tsx | components/sca/advisor/AdvisorAfterPanel.tsx | ⚠ | Ghi mốc vào lịch sử đã thử ghi thật; phần AI đọc buổi gặp chưa thử AI thật |
+| A114 | Lưu kế hoạch | features/sca/components/advisor/AdvisorTab.tsx | components/sca/panels/AdvisorPanel.tsx | ☑ | Lưu thật vào sca_advisor_plans (local) |
+| A115 | Mở danh sách/1 kế hoạch đã lưu | features/sca/components/advisor/AdvisorTab.tsx | components/sca/advisor/AdvisorHistorySheet.tsx | ☑ |  |
+| A116 | Xoá kế hoạch đã lưu | features/sca/components/advisor/AdvisorTab.tsx | components/sca/advisor/AdvisorHistorySheet.tsx | ☑ | Xoá ngay, không hỏi lại (như web) |
 
 ### Tab Library
 

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "@/lib/sca/i18n/useTranslation";
-import { font, radius, tw } from "@/lib/sca/theme";
+import { font, parchment, radius, tw } from "@/lib/sca/theme";
 
 type ScaSheetProps = {
   open: boolean;
@@ -16,11 +16,13 @@ type ScaSheetProps = {
   size?: "default" | "wide";
   /** Tap the dimmed area (or Back) to close. Off by default so forms are not dismissed by accident. */
   closeOnOutside?: boolean;
+  /** The Quân sư sheets sit on parchment, like the tab they belong to. */
+  tone?: "parchment";
   children: ReactNode;
 };
 
 /** Modal sheet: from the bottom on a phone, centred from 640px. Closes with X unless `closeOnOutside`. */
-export function ScaSheet({ open, onClose, title, description, titleAside, size = "default", closeOnOutside, children }: ScaSheetProps) {
+export function ScaSheet({ open, onClose, title, description, titleAside, size = "default", closeOnOutside, tone, children }: ScaSheetProps) {
   const { t } = useTranslation();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -39,6 +41,7 @@ export function ScaSheet({ open, onClose, title, description, titleAside, size =
             styles.sheet,
             centred ? { width: Math.min(wide ? 760 : 480, width - 32), borderRadius: radius.x3 } : styles.sheetBottom,
             { maxHeight, paddingBottom: centred ? 0 : insets.bottom },
+            tone === "parchment" && styles.parchment,
           ]}
         >
           {centred ? null : <View style={styles.grip} />}
@@ -71,6 +74,7 @@ const styles = StyleSheet.create({
   rootCentred: { justifyContent: "center", alignItems: "center" },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(2,6,23,0.4)" },
   sheet: { backgroundColor: tw.white, overflow: "hidden" },
+  parchment: { backgroundColor: parchment.bg },
   sheetBottom: { width: "100%", borderTopLeftRadius: radius.x3, borderTopRightRadius: radius.x3 },
   grip: { alignSelf: "center", marginTop: 8, height: 4, width: 40, borderRadius: radius.full, backgroundColor: tw.slate200 },
   head: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 16 },

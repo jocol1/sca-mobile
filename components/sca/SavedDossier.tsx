@@ -22,6 +22,7 @@ import { AnalysisReviewSheet } from "./AnalysisReviewSheet";
 import { AnalyzeChoiceSheet } from "./AnalyzeChoiceSheet";
 import { FavoriteStar } from "./FavoriteStar";
 import { InlineFieldRow } from "./inline/InlineFieldRow";
+import { AdvisorPanel } from "./panels/AdvisorPanel";
 import { HistoryPanel } from "./panels/HistoryPanel";
 import { LibraryPanel } from "./panels/LibraryPanel";
 import { MotivePanel } from "./panels/MotivePanel";
@@ -36,7 +37,7 @@ import { AiProposalList } from "./tabs/AiProposalList";
 const keptInCache = () => {};
 
 /** Sections with a screen so far; the others join the nav as they are ported. */
-const PORTED: ReadonlySet<ScaTabId> = new Set<ScaTabId>(["profile", "history", "personality", "motive", "strategy", "library"]);
+const PORTED: ReadonlySet<ScaTabId> = new Set<ScaTabId>(["profile", "history", "personality", "motive", "strategy", "counsel", "library"]);
 const PORTED_TABS = SCA_REVIEW_TABS.filter((id) => PORTED.has(id));
 
 /** One person: header, section nav and the section's content. */
@@ -157,6 +158,14 @@ export function SavedDossier({ dossier, onBack }: { dossier: ScaDossier; onBack:
             eventsFocus={eventsFocus}
             onAnalyze={(itemIds) => ai.analyze("", { itemIds, preview: true, onSuccess: (state) => state.analysis && setReview({ analysis: state.analysis, documents: itemIds.length }) })}
           />
+        </>
+      );
+    }
+    if (tab === "counsel") {
+      return (
+        <>
+          {banner}
+          <AdvisorPanel key={dossier.id} {...shared} />
         </>
       );
     }
