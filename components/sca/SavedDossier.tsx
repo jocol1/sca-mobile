@@ -1,44 +1,68 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { FolderInput } from "lucide-react-native";
+import { FolderInput, Sparkles } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { useMdUp } from "@/hooks/sca/useMdUp";
 import { useScaAnalysis } from "@/hooks/sca/useScaAnalysis";
 import { SCA_DOSSIERS_KEY } from "@/hooks/sca/useScaDossierList";
 import { useScaFavorite } from "@/hooks/sca/useScaFavorite";
 import { useScaInlineSave } from "@/hooks/sca/useScaInlineSave";
+import { useScaLibrary } from "@/hooks/sca/useScaLibrary";
 import { demoteToSource } from "@/lib/sca/client/demoteToSource";
 import { scaAlert, scaConfirm } from "@/lib/sca/confirm";
-import { dossierHeadline } from "@/lib/sca/core/person";
+import { SCA_RETIRED_KEYS, SCA_REVIEW_TABS, SCA_TAB_MODE } from "@/lib/sca/constants";
+import { editFieldAt, inlineRows } from "@/lib/sca/core/inlineEdit";
+import { tabForField } from "@/lib/sca/core/parseDraft";
+import { dossierHeadline, dossierMeta, dossierSubtitle } from "@/lib/sca/core/person";
 import { useTranslation } from "@/lib/sca/i18n/useTranslation";
 import { font, radius, tw } from "@/lib/sca/theme";
-import type { ScaDossier } from "@/lib/sca/types";
+import type { ScaDossier, ScaTabId } from "@/lib/sca/types";
 import { AnalyzeChoiceSheet } from "./AnalyzeChoiceSheet";
 import { FavoriteStar } from "./FavoriteStar";
+import { InlineFieldRow } from "./inline/InlineFieldRow";
+import { PortraitStrip } from "./PortraitStrip";
 import { ProfileTab } from "./ProfileTab";
-import { ScaScreenHeader } from "./ScaScreenHeader";
+import { PsychInbox } from "./PsychInbox";
+import { ScaDossierShell } from "./ScaDossierShell";
+import { AiProposalList } from "./tabs/AiProposalList";
 
 /** The query cache is the source of truth, so a save needs no local copy. */
 const keptInCache = () => {};
 
-/**
- * One person. Only "Hồ sơ nhân vật" is ported; the section nav (`ScaDossierShell`, swipe tabs) comes with the
- * second tab (T6.7).
- */
+/** Sections with a screen so far; the others join the nav as they are ported. */
+const PORTED_TABS: ScaTabId[] = ["profile", "personality"];
+
+/** One person: header, section nav and the section's content. */
 export function SavedDossier({ dossier, onBack }: { dossier: ScaDossier; onBack: () => void }) {
   const { t } = useTranslation();
   const mdUp = useMdUp();
-  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const ai = useScaAnalysis(dossier.id, keptInCache);
   const inline = useScaInlineSave(dossier, keptInCache);
+  const library = useScaLibrary(dossier.id);
   const favorite = useScaFavorite();
+  const [tab, setTab] = useState<ScaTabId>("profile");
   const [demoting, setDemoting] = useState(false);
   /** A new key remounts the sheet fresh each opening. */
   const [analyzeSheet, setAnalyzeSheet] = useState({ open: false, key: 0 });
   const headline = dossierHeadline(dossier);
-  const error = inline.error ?? favorite.error;
+  const meta = dossierMeta(dossier);
+  const proposals = ai.analysis?.proposals ?? [];
+  const aiError = !ai.available ? t("sca", "aiNoColumn") : (ai.analyzeError ?? ai.decideError);
+  const error = inline.error ?? favorite.error ?? ai.decideError;
+  const portrait = dossier.fields.find((field) => field.key === "portrait")?.value ?? "";
+  const openAnalyze = () => setAnalyzeSheet((current) => ({ open: true, key: current.key + 1 }));
+
+  // Counted over all eight sections, so "Mức hoàn thiện" matches the web even before every tab has a screen.
+  const done = (id: ScaTabId) =>
+    id === "library"
+      ? library.items.length
+      : SCA_TAB_MODE[id] === "auto"
+        ? ai.analysis
+          ? 1
+          : 0
+        : dossier.fields.filter((field) => field.value.trim() && tabForField(field.key) === id && !SCA_RETIRED_KEYS.has(field.key)).length;
+  const percent = Math.round((SCA_REVIEW_TABS.filter((id) => done(id) > 0).length / SCA_REVIEW_TABS.length) * 100);
 
   async function demote() {
     if (!(await scaConfirm(t("sca", "demoteConfirm"), t("sca", "demoteShort"), t("sca", "selectCancel")))) return;
@@ -53,38 +77,107 @@ export function SavedDossier({ dossier, onBack }: { dossier: ScaDossier; onBack:
     }
   }
 
-  return (
-    <View style={styles.screen}>
-      <ScaScreenHeader onBack={onBack} title={t("sca", "tab_profile")} subtitle={headline}>
-        <FavoriteStar on={dossier.isFavorite === true} onToggle={() => void favorite.toggle(dossier)} size={36} />
+  function panel() {
+    const banner = error ? (
+      <Text accessibilityRole="alert" style={styles.error}>
+        {error}
+      </Text>
+    ) : null;
+
+    if (tab === "personality") {
+      const rows = inlineRows(dossier.fields, tab);
+      // "Xu hướng quan hệ" (psych_shift) lives in the history tab, not here.
+      const keys = [...new Set(rows.map((row) => row.key))].filter((key) => key !== "psych_shift");
+      return (
+        <>
+          {banner}
+          <PsychInbox
+            items={keys.map((key) => ({
+              key,
+              filled: rows.some((row) => row.key === key && row.value.trim() !== ""),
+              hasAi: proposals.some((proposal) => proposal.key === key),
+            }))}
+            renderDetail={(key) => (
+              <View style={styles.detail}>
+                <AiProposalList tab="personality" fieldKey={key} proposals={proposals} busy={ai.deciding} onAccept={ai.accept} onReject={ai.reject} />
+                {rows
+                  .filter((row) => row.key === key)
+                  .map((row) => (
+                    <InlineFieldRow key={`${row.key}-${row.index ?? "new"}`} row={row} saving={inline.saving} onSave={(value) => inline.save(editFieldAt(dossier.fields, row, value))} />
+                  ))}
+              </View>
+            )}
+          />
+        </>
+      );
+    }
+
+    return (
+      <>
+        {banner}
+        <ProfileTab dossier={dossier} analysis={ai.analysis} saving={inline.saving} onSaveFields={inline.save} onAnalyze={openAnalyze} />
+      </>
+    );
+  }
+
+  const actions = (
+    <>
+      <FavoriteStar on={dossier.isFavorite === true} onToggle={() => void favorite.toggle(dossier)} size={36} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={demoting ? t("sca", "demoting") : t("sca", "demoteToSource")}
+        disabled={demoting}
+        onPress={() => void demote()}
+        hitSlop={4}
+        style={({ pressed }) => [styles.demote, mdUp && styles.buttonWide, pressed && styles.pressed]}
+      >
+        {demoting ? <ActivityIndicator size="small" color={tw.slate700} /> : <FolderInput size={16} color={tw.slate700} />}
+        {mdUp ? <Text style={styles.demoteText}>{demoting ? t("sca", "demoting") : t("sca", "demoteShort")}</Text> : null}
+      </Pressable>
+      {tab === "profile" ? null : (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={demoting ? t("sca", "demoting") : t("sca", "demoteToSource")}
-          disabled={demoting}
-          onPress={() => void demote()}
+          accessibilityLabel={ai.analyzing ? t("sca", "aiAnalyzing") : t("sca", "aiActions")}
+          accessibilityState={{ disabled: ai.analyzing || !ai.available }}
+          disabled={ai.analyzing || !ai.available}
+          onPress={openAnalyze}
           hitSlop={4}
-          style={({ pressed }) => [styles.demote, mdUp && styles.demoteWide, pressed && styles.pressed]}
+          style={[styles.ai, mdUp && styles.buttonWide, (ai.analyzing || !ai.available) && styles.off]}
         >
-          {demoting ? <ActivityIndicator size="small" color={tw.slate700} /> : <FolderInput size={16} color={tw.slate700} />}
-          {mdUp ? <Text style={styles.demoteText}>{demoting ? t("sca", "demoting") : t("sca", "demoteShort")}</Text> : null}
+          {ai.analyzing ? <ActivityIndicator size="small" color={tw.white} /> : <Sparkles size={16} color={tw.white} />}
+          {mdUp ? <Text style={styles.aiText}>{ai.analyzing ? t("sca", "aiAnalyzing") : t("sca", "aiActions")}</Text> : null}
         </Pressable>
-      </ScaScreenHeader>
-      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, mdUp && styles.contentWide, { paddingBottom: insets.bottom + 24 }]}>
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          ) : null}
-          <ProfileTab
-            dossier={dossier}
-            analysis={ai.analysis}
-            saving={inline.saving}
-            onSaveFields={inline.save}
-            onAnalyze={() => setAnalyzeSheet((current) => ({ open: true, key: current.key + 1 }))}
-          />
-        </ScrollView>
-      </KeyboardAvoidingView>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <ScaDossierShell
+        tabs={PORTED_TABS.map((id) => ({ id, done: done(id) }))}
+        tab={tab}
+        onTab={setTab}
+        percent={percent}
+        onBack={onBack}
+        title={tab === "profile" ? t("sca", "tab_profile") : headline}
+        subtitle={tab === "profile" ? headline : aiError || dossierSubtitle(meta) || meta.phone || t("sca", "onePerson")}
+        actions={actions}
+        banner={
+          tab === "profile" ? undefined : (
+            <PortraitStrip
+              compact
+              value={portrait}
+              hintText={[meta.title, meta.sector].filter(Boolean).join(" ")}
+              onSave={(next) => {
+                const index = dossier.fields.findIndex((field) => field.key === "portrait");
+                void inline.save(editFieldAt(dossier.fields, { key: "portrait", index: index >= 0 ? index : null }, next));
+              }}
+            />
+          )
+        }
+      >
+        {panel()}
+      </ScaDossierShell>
       <AnalyzeChoiceSheet
         key={analyzeSheet.key}
         open={analyzeSheet.open}
@@ -93,17 +186,18 @@ export function SavedDossier({ dossier, onBack }: { dossier: ScaDossier; onBack:
         error={ai.analyzeError}
         onAnalyze={(extra) => ai.analyze(extra, { onSuccess: () => setAnalyzeSheet((current) => ({ ...current, open: false })) })}
       />
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
   demote: { minHeight: 36, minWidth: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: radius.xl, borderWidth: 1, borderColor: tw.slate200, backgroundColor: tw.white },
-  demoteWide: { minHeight: 44, paddingHorizontal: 12 },
+  buttonWide: { minHeight: 44, paddingHorizontal: 12 },
   demoteText: { fontFamily: font.medium, fontSize: 14, color: tw.slate700 },
+  ai: { minHeight: 36, minWidth: 36, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: radius.xl, backgroundColor: tw.slate700 },
+  aiText: { fontFamily: font.semibold, fontSize: 14, color: tw.white },
+  off: { opacity: 0.5 },
   pressed: { backgroundColor: tw.blue50 },
-  content: { padding: 8, gap: 10 },
-  contentWide: { width: "100%", maxWidth: 1152, alignSelf: "center", paddingHorizontal: 20, paddingTop: 16 },
+  detail: { gap: 12 },
   error: { borderRadius: radius.xl, backgroundColor: tw.red50, paddingHorizontal: 12, paddingVertical: 8, fontFamily: font.regular, fontSize: 14, color: tw.red700 },
 });

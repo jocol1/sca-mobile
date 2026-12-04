@@ -207,8 +207,8 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 | ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
 | A47 | Back | features/sca/components/SavedDossier.tsx | app/sca/[id].tsx; components/sca/SavedDossier.tsx | ☑ | Kiểm trên Expo web + Supabase local. Nút back cứng Android chưa thử |
-| A48 | Đổi tab / vuốt (<540px) | features/sca/components/SavedDossier.tsx |  | ☐ | Mới có một tab; làm cùng tab thứ hai (T6.7) |
-| A49 | Ẩn/hiện side nav (lưu `sca-nav-hidden`) | features/sca/components/SavedDossier.tsx |  | ☐ | Mới có một tab; làm cùng tab thứ hai (T6.7) |
+| A48 | Đổi tab / vuốt (<540px) | features/sca/components/SavedDossier.tsx | components/sca/ScaDossierShell.tsx; components/sca/ScaSwipeTabs.tsx | ⚠ | Kiểm trên Expo web + Supabase local: nút trước/sau, bảng chọn mục, vuốt (giả lập sự kiện chạm). Chưa vuốt thử trên máy thật; mới có 2/8 mục |
+| A49 | Ẩn/hiện side nav (lưu `sca-nav-hidden`) | features/sca/components/SavedDossier.tsx | components/sca/ScaDossierShell.tsx | ☑ | Kiểm trên Expo web + Supabase local: ẩn, tải lại vẫn ẩn, hiện lại (AsyncStorage sca-nav-hidden) |
 | A50 | Yêu thích | features/sca/components/SavedDossier.tsx | app/sca/[id].tsx; components/sca/SavedDossier.tsx | ☑ | Kiểm trên Expo web + Supabase local: POST dossiers/favorite 200 |
 | A51 | Về Sources | features/sca/components/SavedDossier.tsx | app/sca/[id].tsx; components/sca/SavedDossier.tsx | ☑ | Kiểm trên Expo web + Supabase local: có confirm, POST dossiers/demote 200, về danh sách |
 | A52 | "AI thêm nhanh" khoá theo người (chỉ tab profile) | features/sca/components/SavedDossier.tsx |  | ☐ | Chờ Smart Input (T6.3); chưa hiện nút |
@@ -229,11 +229,11 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 
 | ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| A60 | Chấp nhận đề xuất AI | features/sca/components/PsychInbox.tsx |  | ☐ | Chưa chấp nhận / sửa-chấp nhận / từ chối đề xuất AI |
-| A61 | Sửa rồi chấp nhận | features/sca/components/PsychInbox.tsx |  | ☐ | Chưa chấp nhận / sửa-chấp nhận / từ chối đề xuất AI |
-| A62 | Từ chối | features/sca/components/PsychInbox.tsx |  | ☐ | Chưa chấp nhận / sửa-chấp nhận / từ chối đề xuất AI |
-| A63 | Sửa section tâm lý inline (8 section) | features/sca/components/PsychInbox.tsx |  | ☐ | PersonalityPane chỉ đọc field; không sửa 8 section |
-| A64 | Chấp nhận chip đoán/gợi ý (CommunicationProfile DISC/VAKAD chỉ đọc) | features/sca/components/PsychInbox.tsx |  | ☐ | Có vẽ DISC/VAKAD nếu field communication đã có; không chip đoán để chấp nhận |
+| A60 | Chấp nhận đề xuất AI | features/sca/components/PsychInbox.tsx | components/sca/tabs/AiProposalList.tsx | ☑ | Kiểm trên Expo web + Supabase local, với đề xuất nạp sẵn (AI chưa cấu hình): POST dossiers/proposals 200 |
+| A61 | Sửa rồi chấp nhận | features/sca/components/PsychInbox.tsx | components/sca/tabs/AiProposalList.tsx | ☑ | Kiểm trên Expo web + Supabase local, với đề xuất nạp sẵn |
+| A62 | Từ chối | features/sca/components/PsychInbox.tsx | components/sca/tabs/AiProposalList.tsx | ☑ | Kiểm trên Expo web + Supabase local, với đề xuất nạp sẵn |
+| A63 | Sửa section tâm lý inline (8 section) | features/sca/components/PsychInbox.tsx | components/sca/PsychInbox.tsx; components/sca/inline/InlineFieldRow.tsx; components/sca/CommunicationProfile.tsx | ⚠ | Kiểm trên Expo web + Supabase local: sửa DISC/VAKAD + ghi chú, chọn gợi ý rồi lưu. Chưa có mic; chưa thử máy thật |
+| A64 | Chấp nhận chip đoán/gợi ý (CommunicationProfile DISC/VAKAD chỉ đọc) | features/sca/components/PsychInbox.tsx | components/sca/FieldSuggestions.tsx; components/sca/AiGuessChip.tsx | ⚠ | Kiểm trên Expo web + Supabase local: nút + thêm gợi ý lưu ngay. Chip 'AI đoán' chưa thử (chưa có dữ liệu loại này); chạm không hiện trích dẫn |
 
 ### Tab Motive
 
@@ -389,14 +389,14 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 |---|---|---|---|---|---|
 | U1 | S1 People list | features/sca/components/PeopleList.tsx | app/(app)/smart.tsx; components/sca/PeopleList.tsx | ⚠ | Bố cục điện thoại và tablet theo web; mở được hồ sơ; chưa thêm được người (T6.2–T6.4) |
 | U2 | S2 Form người mới | features/sca/components/ManualForm.tsx | app/add.tsx | ⚠ | Form rút gọn |
-| U3 | S3 Saved dossier | features/sca/components/SavedDossier.tsx | app/sca/[id].tsx; components/sca/SavedDossier.tsx | ⚠ | Mới có tab Hồ sơ nhân vật, chưa có menu chuyển tab; chưa thử máy thật |
+| U3 | S3 Saved dossier | features/sca/components/SavedDossier.tsx | app/sca/[id].tsx; components/sca/SavedDossier.tsx; components/sca/ScaDossierShell.tsx | ⚠ | Có 2/8 tab (Hồ sơ nhân vật, Tâm lý & hành vi); chưa thử máy thật |
 | U4 | S4 Trợ lý AI | features/sca/components/assistant/ScaAssistantHost.tsx | components/FloatingChatBot.tsx; app/chat-ai.tsx | ⚠ | Chat nổi + màn chat-ai, không trợ lý SCA |
 | U5 | S5 Danh sách tin nhắn | features/sca/components/messages/ScaMessagesClient.tsx | app/(app)/messages.tsx | ⚠ | List và thread gộp một màn |
 | U6 | S6 Thread tin nhắn | features/sca/components/messages/ScaMessageThread.tsx | app/(app)/messages.tsx | ⚠ | Thread trong cùng màn messages |
 | U7 | S7 Meeting prep | features/sca/components/meeting/MeetingPrepPanel.tsx | app/(app)/meetings.tsx | ⚠ | Màn cuộc hẹn riêng, không MeetingPrepPanel |
 | U8 | S8 Cài đặt ngôn ngữ | features/sca/i18n/ScaLanguageSettings.tsx | app/(app)/settings.tsx | ⚠ | 2 ngôn ngữ |
 | U9 | Tab profile | features/sca/components/ProfileTab.tsx | components/sca/ProfileTab.tsx | ⚠ | Chạy trên Expo web 375px và 800px; chưa thử máy thật |
-| U10 | Tab personality | features/sca/components/PsychInbox.tsx | components/tabs/PersonalityPane.tsx | ⚠ | Chỉ đọc, không inbox đề xuất |
+| U10 | Tab personality | features/sca/components/PsychInbox.tsx | components/sca/PsychInbox.tsx | ⚠ | Chạy trên Expo web 375px và 800px; chưa thử máy thật |
 | U11 | Tab motive | features/sca/components/MotiveNeedsPyramid.tsx | components/tabs/MotivePane.tsx | ⚠ | Tháp tự viết |
 | U12 | Tab relations | features/sca/components/inline/InlinePowerMap.tsx | components/tabs/RelationsPane.tsx; app/power-map.tsx | ⚠ | Không power map 8 slot |
 | U13 | Tab history | features/sca/components/HistoryPane.tsx | components/tabs/HistoryPane.tsx | ⚠ | Lưu trong fields[] của dossier; web dùng bảng/API riêng |

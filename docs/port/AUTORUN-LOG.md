@@ -118,3 +118,16 @@ Kiểm trên Expo web (375px và 800px) + Supabase local. Sửa một lỗi tìm
 - Màn cũ `app/person/[id].tsx` còn nguyên; dashboard, lịch gặp, Sources vẫn link tới nó.
 
 `npx tsc --noEmit` pass. `npm test`: 317 pass. `npx expo lint`: vẫn 3 error / 6 warning cũ.
+
+## T6.7 — 2026-12-04
+
+Tab Tâm lý & hành vi và menu chuyển tab của hồ sơ (`ScaDossierShell`, `ScaSwipeTabs`). Menu chỉ liệt kê tab đã có màn (2/8); "Mức hoàn thiện" vẫn tính trên cả 8 mục như web.
+
+Khác web: thanh điểm DISC/VAKAD tự viết (`ScoreSlider`, không thêm thư viện native); mục đang chọn ở menu bên tô một màu thay vì chuyển màu; chưa có mic; `InlineFieldRow` chưa có dòng theo ngày (làm cùng tab đầu tiên dùng tới, T6.8).
+
+Kiểm trên Expo web (375px và 800px) + Supabase local, đề xuất AI nạp bằng PUT dossiers/analyze vì chưa cấu hình AI.
+
+- ☑ A49, A60–A62.
+- ⚠ A48, A63, A64, U3, U10 — xem parity.
+
+`npx tsc --noEmit` pass. `npm test`: 317 pass. `npx expo lint`: vẫn 3 error / 6 warning cũ.
