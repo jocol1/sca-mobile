@@ -176,3 +176,13 @@ Tab Mạng lưới quan hệ: bản đồ 8 vai trò, danh sách người, ngư�
 - Sửa: khối chọn vai trò tràn ngang; gộp/dọn người duy nhất của một vai trò để lại dòng rỗng làm server trả 400 (web dùng cùng core, đọc code thì cũng bị; không sửa web).
 - ⚠ A69, A72, A77, A80, A82, A84. ☐ A81 (chờ Quick Add T6.2).
 - Chưa thử: máy thật, chụm 2 ngón, khung rộng, AI điền ghi chú, mở người đã có hồ sơ.
+
+## Deploy backend — 2026-12-04
+
+Theo yêu cầu của chủ dự án, vào project `cwzjzblkjbnzyywxowgw` (production).
+
+- Sao lưu trước: `tmp/db-backup-predeploy-20261204-1615/` (không commit). Đã chạy thử trên bản chép local trước.
+- Đã áp dụng 4 migration `20261204*` và deploy `sca-api`. 37 hồ sơ cũ → 6 hồ sơ Smart + 31 contact Sources.
+- Kiểm: không token → 401, preflight 204, số dòng khớp bản chạy thử. Chưa thử request có đăng nhập.
+- Các màn còn dùng schema cũ (`lib/api.ts`, `lib/sourceHub.ts`) và APK cũ không còn chạy đúng cho tới khi port xong.
+- Chưa đặt secret Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`).
