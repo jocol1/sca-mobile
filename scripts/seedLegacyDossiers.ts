@@ -14,8 +14,12 @@ type SpawnSync = (
 ) => SpawnResult;
 
 function spawnSync(command: string, args: readonly string[], options: { input: string; encoding: "utf8" }): SpawnResult {
-  const load = Function("return require") as () => (id: string) => { spawnSync: SpawnSync };
-  return load()("node:child_process").spawnSync(command, args, options);
+  const nodeProcess = process as typeof process & {
+    getBuiltinModule?: (id: string) => { spawnSync: SpawnSync };
+  };
+  const builtin = nodeProcess.getBuiltinModule?.("node:child_process");
+  if (!builtin) throw new Error("node:child_process is not available");
+  return builtin.spawnSync(command, args, options);
 }
 import { seedAn, seedBinh } from "./seedDossiers";
 

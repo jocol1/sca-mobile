@@ -18,6 +18,60 @@ BEGIN
   IF to_regclass('public.sca_threads') IS NOT NULL OR to_regclass('public.sca_messages') IS NOT NULL THEN
     RAISE EXCEPTION 'old chat tables still exist';
   END IF;
+  IF to_regclass('public.sca_legacy_threads') IS NULL OR to_regclass('public.sca_legacy_messages') IS NULL THEN
+    RAISE EXCEPTION 'legacy chat tables are missing';
+  END IF;
+  IF NOT (
+    SELECT c.relrowsecurity
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relname = 'sca_legacy_threads'
+  ) OR NOT (
+    SELECT c.relrowsecurity
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND c.relname = 'sca_legacy_messages'
+  ) THEN
+    RAISE EXCEPTION 'legacy chat RLS is off';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename IN ('sca_legacy_threads', 'sca_legacy_messages')
+      AND (
+        NOT ('authenticated' = ANY (roles))
+        OR CASE cmd
+          WHEN 'INSERT' THEN COALESCE(with_check, '') NOT LIKE '%auth.uid()%'
+          WHEN 'UPDATE' THEN COALESCE(qual, '') NOT LIKE '%auth.uid()%'
+            OR COALESCE(with_check, '') NOT LIKE '%auth.uid()%'
+          ELSE COALESCE(qual, '') NOT LIKE '%auth.uid()%'
+        END
+      )
+  ) THEN
+    RAISE EXCEPTION 'legacy chat policy is not owner-only';
+  END IF;
+  IF (SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'sca_legacy_threads') < 4
+     OR (SELECT count(*) FROM pg_policies WHERE schemaname = 'public' AND tablename = 'sca_legacy_messages') < 3 THEN
+    RAISE EXCEPTION 'legacy chat is missing owner policies';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM pg_trigger t
+    JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relname IN ('sca_legacy_threads', 'sca_legacy_messages')
+      AND NOT t.tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'old chat triggers still exist';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p
+    JOIN pg_namespace ns ON ns.oid = p.pronamespace
+    WHERE ns.nspname = 'public' AND p.proname = 'sca_touch_thread_on_message'
+  ) THEN
+    RAISE EXCEPTION 'sca_touch_thread_on_message still exists';
+  END IF;
   IF EXISTS (
     SELECT 1 FROM pg_proc p
     JOIN pg_namespace ns ON ns.oid = p.pronamespace
@@ -52,6 +106,34 @@ BEGIN
   END IF;
   IF (SELECT count(*) FROM public.rooms) <> 0 OR (SELECT count(*) FROM public.room_messages) <> 0 THEN
     RAISE EXCEPTION 'old threads were copied into rooms';
+  END IF;
+  IF (SELECT count(*) FROM public.sca_legacy_threads) <> 2 THEN
+    RAISE EXCEPTION 'expected 2 legacy threads, got %', (SELECT count(*) FROM public.sca_legacy_threads);
+  END IF;
+  IF (SELECT count(*) FROM public.sca_legacy_messages) <> 3 THEN
+    RAISE EXCEPTION 'expected 3 legacy messages, got %', (SELECT count(*) FROM public.sca_legacy_messages);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sca_legacy_threads
+    WHERE id = 'c0000000-0000-4000-8000-000000000001'
+      AND dossier_id = an AND title = 'Anh An'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.sca_legacy_threads
+    WHERE id = 'c0000000-0000-4000-8000-000000000002' AND dossier_id IS NULL AND title = 'Nháp'
+  ) THEN
+    RAISE EXCEPTION 'legacy thread rows were not kept';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sca_legacy_messages
+    WHERE body = 'Mình gửi phương án vốn.' AND direction = 'out'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.sca_legacy_messages
+    WHERE body = 'Ok, xem trước Tết.' AND direction = 'in'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.sca_legacy_messages
+    WHERE body = 'Tin nháp không có người nhận.' AND direction = 'out'
+  ) THEN
+    RAISE EXCEPTION 'legacy message rows were not kept';
   END IF;
   IF (SELECT count(*) FROM public.sca_meetings) <> 1 THEN
     RAISE EXCEPTION 'meeting row was lost';
@@ -245,6 +327,14 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Mai meeting should remain with a null dossier';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.sca_legacy_migration_log
+    WHERE phase = 'info' AND reason = 'meeting_source_ref'
+      AND record_id = 'd0000000-0000-4000-8000-000000000001'
+      AND source_ref = mai::text
+  ) THEN
+    RAISE EXCEPTION 'Mai meeting source_ref was not logged';
+  END IF;
 
   IF (SELECT count(*) FROM public.sca_legacy_migration_log WHERE phase = 'skip' AND reason = 'library_local_path') <> 3 THEN
     RAISE EXCEPTION 'expected 3 local library skips';
@@ -282,8 +372,11 @@ BEGIN
   IF (SELECT row_count FROM public.sca_legacy_migration_log WHERE phase = 'before' AND table_name = 'sca_messages' AND reason = 'count') <> 3 THEN
     RAISE EXCEPTION 'before message count was not 3';
   END IF;
-  IF (SELECT row_count FROM public.sca_legacy_migration_log WHERE phase = 'after' AND table_name = 'sca_threads' AND reason = 'count') <> 0 THEN
-    RAISE EXCEPTION 'after thread count was not 0';
+  IF (SELECT row_count FROM public.sca_legacy_migration_log WHERE phase = 'after' AND table_name = 'sca_legacy_threads' AND reason = 'count') <> 2 THEN
+    RAISE EXCEPTION 'after legacy thread count was not 2';
+  END IF;
+  IF (SELECT row_count FROM public.sca_legacy_migration_log WHERE phase = 'after' AND table_name = 'sca_legacy_messages' AND reason = 'count') <> 3 THEN
+    RAISE EXCEPTION 'after legacy message count was not 3';
   END IF;
 END;
 $assert$;

@@ -1,10 +1,12 @@
--- T2.3: move the old dossier shape onto the web tables.
+-- T2.3 / T2.3b: move the old dossier shape onto the web tables.
 -- stage=source → sca_contacts. stage=smart → sca_dossiers + sca_smart_profiles.
 -- counsel_* → sca_advisor_plans. library_doc → sca_library_items (local paths are logged and dropped).
 -- source_relation → sca_contact_relations when both people are Source contacts.
 -- interaction / upcoming on a smart dossier stay in fields, rewritten to the web history line.
--- Then drop stage, sca_threads and sca_messages. Old threads are dossier role-play, not a user DM.
--- Safe to run again: if stage is already gone, the data move is skipped.
+-- A meeting that pointed at a Source dossier logs source_ref of the matching contact before dossier_id is cleared.
+-- T2.3b: rename sca_threads / sca_messages to sca_legacy_* (rows stay), owner-only RLS, drop the old triggers.
+-- Then drop stage. Old threads are dossier role-play, not a user DM, and are not copied into rooms.
+-- Safe to run again: if stage is already gone, the data move is skipped and chat tables are only renamed.
 
 CREATE TABLE IF NOT EXISTS public.sca_legacy_migration_log (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -15,7 +17,8 @@ CREATE TABLE IF NOT EXISTS public.sca_legacy_migration_log (
   owner_id uuid,
   record_id uuid,
   reason text NOT NULL,
-  detail text NOT NULL DEFAULT ''
+  detail text NOT NULL DEFAULT '',
+  source_ref text
 );
 
 COMMENT ON TABLE public.sca_legacy_migration_log IS
@@ -38,14 +41,20 @@ CREATE OR REPLACE FUNCTION public.sca_legacy_log(
   p_owner uuid,
   p_record uuid,
   p_reason text,
-  p_detail text
+  p_detail text,
+  p_source_ref text DEFAULT NULL
 )
 RETURNS void
 LANGUAGE sql
 SET search_path = public
 AS $$
-  INSERT INTO public.sca_legacy_migration_log (phase, table_name, row_count, owner_id, record_id, reason, detail)
-  VALUES (p_phase, p_table, p_count, p_owner, p_record, p_reason, COALESCE(p_detail, ''));
+  INSERT INTO public.sca_legacy_migration_log (
+    phase, table_name, row_count, owner_id, record_id, reason, detail, source_ref
+  )
+  VALUES (
+    p_phase, p_table, p_count, p_owner, p_record, p_reason, COALESCE(p_detail, ''),
+    NULLIF(btrim(COALESCE(p_source_ref, '')), '')
+  );
 $$;
 
 CREATE OR REPLACE FUNCTION public.sca_legacy_field(fields jsonb, wanted text)
@@ -276,6 +285,84 @@ BEGIN
 END;
 $$;
 
+-- T2.3b: keep the old dossier chat. Rename, owner-only RLS, no triggers that write sca_threads.
+CREATE OR REPLACE FUNCTION public.sca_legacy_keep_chat()
+RETURNS void
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  IF to_regclass('public.sca_messages') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS sca_messages_touch_thread ON public.sca_messages;
+  END IF;
+  IF to_regclass('public.sca_legacy_messages') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS sca_messages_touch_thread ON public.sca_legacy_messages;
+  END IF;
+  IF to_regclass('public.sca_threads') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS sca_threads_updated_at ON public.sca_threads;
+  END IF;
+  IF to_regclass('public.sca_legacy_threads') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS sca_threads_updated_at ON public.sca_legacy_threads;
+  END IF;
+  DROP FUNCTION IF EXISTS public.sca_touch_thread_on_message();
+
+  IF to_regclass('public.sca_messages') IS NOT NULL AND to_regclass('public.sca_legacy_messages') IS NULL THEN
+    ALTER TABLE public.sca_messages RENAME TO sca_legacy_messages;
+  END IF;
+  IF to_regclass('public.sca_threads') IS NOT NULL AND to_regclass('public.sca_legacy_threads') IS NULL THEN
+    ALTER TABLE public.sca_threads RENAME TO sca_legacy_threads;
+  END IF;
+
+  IF to_regclass('public.sca_legacy_threads') IS NOT NULL THEN
+    ALTER TABLE public.sca_legacy_threads ENABLE ROW LEVEL SECURITY;
+    DROP POLICY IF EXISTS sca_threads_select ON public.sca_legacy_threads;
+    DROP POLICY IF EXISTS sca_threads_insert ON public.sca_legacy_threads;
+    DROP POLICY IF EXISTS sca_threads_update ON public.sca_legacy_threads;
+    DROP POLICY IF EXISTS sca_threads_delete ON public.sca_legacy_threads;
+    DROP POLICY IF EXISTS sca_legacy_threads_select ON public.sca_legacy_threads;
+    DROP POLICY IF EXISTS sca_legacy_threads_insert ON public.sca_legacy_threads;
+    DROP POLICY IF EXISTS sca_legacy_threads_update ON public.sca_legacy_threads;
+    DROP POLICY IF EXISTS sca_legacy_threads_delete ON public.sca_legacy_threads;
+    CREATE POLICY sca_legacy_threads_select ON public.sca_legacy_threads
+      FOR SELECT TO authenticated
+      USING (owner_id = (SELECT auth.uid()));
+    CREATE POLICY sca_legacy_threads_insert ON public.sca_legacy_threads
+      FOR INSERT TO authenticated
+      WITH CHECK (owner_id = (SELECT auth.uid()));
+    CREATE POLICY sca_legacy_threads_update ON public.sca_legacy_threads
+      FOR UPDATE TO authenticated
+      USING (owner_id = (SELECT auth.uid()))
+      WITH CHECK (owner_id = (SELECT auth.uid()));
+    CREATE POLICY sca_legacy_threads_delete ON public.sca_legacy_threads
+      FOR DELETE TO authenticated
+      USING (owner_id = (SELECT auth.uid()));
+    COMMENT ON TABLE public.sca_legacy_threads IS
+      'T2.3b: hội thoại cũ theo dossier. Giữ nguyên dòng, không copy sang rooms.';
+  END IF;
+
+  IF to_regclass('public.sca_legacy_messages') IS NOT NULL THEN
+    ALTER TABLE public.sca_legacy_messages ENABLE ROW LEVEL SECURITY;
+    DROP POLICY IF EXISTS sca_messages_select ON public.sca_legacy_messages;
+    DROP POLICY IF EXISTS sca_messages_insert ON public.sca_legacy_messages;
+    DROP POLICY IF EXISTS sca_messages_delete ON public.sca_legacy_messages;
+    DROP POLICY IF EXISTS sca_legacy_messages_select ON public.sca_legacy_messages;
+    DROP POLICY IF EXISTS sca_legacy_messages_insert ON public.sca_legacy_messages;
+    DROP POLICY IF EXISTS sca_legacy_messages_delete ON public.sca_legacy_messages;
+    CREATE POLICY sca_legacy_messages_select ON public.sca_legacy_messages
+      FOR SELECT TO authenticated
+      USING (owner_id = (SELECT auth.uid()));
+    CREATE POLICY sca_legacy_messages_insert ON public.sca_legacy_messages
+      FOR INSERT TO authenticated
+      WITH CHECK (owner_id = (SELECT auth.uid()));
+    CREATE POLICY sca_legacy_messages_delete ON public.sca_legacy_messages
+      FOR DELETE TO authenticated
+      USING (owner_id = (SELECT auth.uid()));
+    COMMENT ON TABLE public.sca_legacy_messages IS
+      'T2.3b: tin của hội thoại cũ. Giữ nguyên dòng.';
+  END IF;
+END;
+$$;
+
 DO $migrate$
 DECLARE
   rec record;
@@ -362,12 +449,10 @@ BEGIN
     SELECT 1 FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = 'sca_dossiers' AND column_name = 'stage'
   ) THEN
-    DROP TABLE IF EXISTS public.sca_messages;
-    DROP TABLE IF EXISTS public.sca_threads;
-    DROP FUNCTION IF EXISTS public.sca_touch_thread_on_message();
+    PERFORM public.sca_legacy_keep_chat();
     PERFORM public.sca_legacy_log(
       'info', 'sca_dossiers', NULL, NULL, NULL, 'already_migrated',
-      'Cột stage không còn. Bỏ qua chuyển dữ liệu.'
+      'Cột stage không còn. Bỏ qua chuyển dữ liệu. Hội thoại cũ nằm ở sca_legacy_threads / sca_legacy_messages.'
     );
     RETURN;
   END IF;
@@ -928,10 +1013,21 @@ BEGIN
     FROM public.sca_meetings m
     JOIN legacy_source_rows s ON s.dossier_id = m.dossier_id
   LOOP
-    PERFORM public.sca_legacy_log(
-      'info', 'sca_meetings', NULL, meeting.owner_id, meeting.id, 'meeting_source_detached',
-      'Cuộc hẹn trỏ hồ sơ Source. dossier_id sẽ trống sau khi hồ sơ chuyển sang contact: ' || COALESCE(meeting.title, '')
-    );
+    IF EXISTS (
+      SELECT 1 FROM public.sca_contacts c
+      WHERE c.id = meeting.dossier_id AND c.owner_id = meeting.owner_id
+    ) THEN
+      PERFORM public.sca_legacy_log(
+        'info', 'sca_meetings', NULL, meeting.owner_id, meeting.id, 'meeting_source_ref',
+        'Cuộc hẹn trỏ hồ sơ Source đã khớp contact. dossier_id sẽ trống sau khi hồ sơ chuyển: ' || COALESCE(meeting.title, ''),
+        meeting.dossier_id::text
+      );
+    ELSE
+      PERFORM public.sca_legacy_log(
+        'info', 'sca_meetings', NULL, meeting.owner_id, meeting.id, 'meeting_source_detached',
+        'Cuộc hẹn trỏ hồ sơ Source nhưng không khớp contact Source. dossier_id sẽ trống: ' || COALESCE(meeting.title, '')
+      );
+    END IF;
   END LOOP;
 
   DELETE FROM public.sca_dossiers d
@@ -950,9 +1046,7 @@ BEGIN
     );
   END LOOP;
 
-  DROP TABLE public.sca_messages;
-  DROP TABLE public.sca_threads;
-  DROP FUNCTION IF EXISTS public.sca_touch_thread_on_message();
+  PERFORM public.sca_legacy_keep_chat();
 
   DROP INDEX IF EXISTS public.sca_dossiers_owner_stage_idx;
   ALTER TABLE public.sca_dossiers DROP CONSTRAINT IF EXISTS sca_dossiers_stage_check;
@@ -992,8 +1086,16 @@ BEGIN
   PERFORM public.sca_legacy_log('after', 'sca_contact_relations', (SELECT count(*)::integer FROM public.sca_contact_relations), NULL, NULL, 'count', '');
   PERFORM public.sca_legacy_log('after', 'sca_interactions', (SELECT count(*)::integer FROM public.sca_interactions), NULL, NULL, 'count', '');
   PERFORM public.sca_legacy_log('after', 'sca_follow_ups', (SELECT count(*)::integer FROM public.sca_follow_ups), NULL, NULL, 'count', '');
-  PERFORM public.sca_legacy_log('after', 'sca_threads', 0, NULL, NULL, 'count', 'dropped');
-  PERFORM public.sca_legacy_log('after', 'sca_messages', 0, NULL, NULL, 'count', 'dropped');
+  PERFORM public.sca_legacy_log(
+    'after', 'sca_legacy_threads',
+    (SELECT count(*)::integer FROM public.sca_legacy_threads),
+    NULL, NULL, 'count', 'renamed from sca_threads'
+  );
+  PERFORM public.sca_legacy_log(
+    'after', 'sca_legacy_messages',
+    (SELECT count(*)::integer FROM public.sca_legacy_messages),
+    NULL, NULL, 'count', 'renamed from sca_messages'
+  );
   PERFORM public.sca_legacy_log('after', 'sca_meetings', (SELECT count(*)::integer FROM public.sca_meetings), NULL, NULL, 'count', '');
   PERFORM public.sca_legacy_log('after', 'rooms', (SELECT count(*)::integer FROM public.rooms), NULL, NULL, 'count', '');
   PERFORM public.sca_legacy_log('after', 'room_messages', (SELECT count(*)::integer FROM public.room_messages), NULL, NULL, 'count', '');
@@ -1004,7 +1106,7 @@ BEGIN
   RAISE NOTICE 'T2.3 before dossiers=% source=% smart=% contacts=% profiles=% plans=% library=% relations=% interactions=% follow_ups=% threads=% messages=% meetings=% rooms=%',
     dossiers_before, source_before, smart_before, contacts_before, profiles_before, plans_before, library_before,
     relations_before, interactions_before, follow_ups_before, threads_before, messages_before, meetings_before, rooms_before;
-  RAISE NOTICE 'T2.3 after dossiers=% contacts=% profiles=% plans=% library=% relations=% interactions=% follow_ups=% threads=0 messages=0 meetings=% rooms=% interaction_fields=% upcoming_fields=% skips=%',
+  RAISE NOTICE 'T2.3 after dossiers=% contacts=% profiles=% plans=% library=% relations=% interactions=% follow_ups=% legacy_threads=% legacy_messages=% meetings=% rooms=% interaction_fields=% upcoming_fields=% skips=%',
     (SELECT count(*) FROM public.sca_dossiers),
     (SELECT count(*) FROM public.sca_contacts),
     (SELECT count(*) FROM public.sca_smart_profiles),
@@ -1013,6 +1115,8 @@ BEGIN
     (SELECT count(*) FROM public.sca_contact_relations),
     (SELECT count(*) FROM public.sca_interactions),
     (SELECT count(*) FROM public.sca_follow_ups),
+    (SELECT count(*) FROM public.sca_legacy_threads),
+    (SELECT count(*) FROM public.sca_legacy_messages),
     (SELECT count(*) FROM public.sca_meetings),
     (SELECT count(*) FROM public.rooms),
     smart_interaction_after, smart_upcoming_after, skip_count;
@@ -1020,6 +1124,7 @@ END;
 $migrate$;
 
 DROP FUNCTION IF EXISTS public.sca_legacy_log(text, text, integer, uuid, uuid, text, text);
+DROP FUNCTION IF EXISTS public.sca_legacy_log(text, text, integer, uuid, uuid, text, text, text);
 DROP FUNCTION IF EXISTS public.sca_legacy_field(jsonb, text);
 DROP FUNCTION IF EXISTS public.sca_legacy_is_local_file(text);
 DROP FUNCTION IF EXISTS public.sca_legacy_http_url(text);
@@ -1028,3 +1133,4 @@ DROP FUNCTION IF EXISTS public.sca_legacy_history_value(text);
 DROP FUNCTION IF EXISTS public.sca_legacy_vi_date(text);
 DROP FUNCTION IF EXISTS public.sca_legacy_lines(text);
 DROP FUNCTION IF EXISTS public.sca_legacy_advisor_ids(text);
+DROP FUNCTION IF EXISTS public.sca_legacy_keep_chat();

@@ -73,9 +73,15 @@ Migration `supabase/migrations/20261204140000_sca_sources_directory.sql`. Đã `
 
 ## T2.3 — Chuyển dữ liệu cũ
 
-Migration `supabase/migrations/20261204180000_sca_legacy_data.sql`. Seed kiểu cũ: `scripts/seedLegacyDossiers.ts` (An/Bình lấy từ `scripts/seedDossiers.ts`). Đã chạy local hai vòng `db reset --version 20261204140000` + seed + `migration up`, rồi chạy lại file migration trên DB đã chuyển, rồi `db reset` đầy đủ trên DB trống. Không `db push`. Log: `sca_legacy_migration_log`.
+Migration `supabase/migrations/20261204180000_sca_legacy_data.sql`. Seed kiểu cũ: `scripts/seedLegacyDossiers.ts` (An/Bình lấy từ `scripts/seedDossiers.ts`). Không `db push`. Log: `sca_legacy_migration_log` (thêm cột `source_ref`).
 
-Trên seed: trước `sca_dossiers` 6 (source 3, smart 3), `sca_threads` 2, `sca_messages` 3. Sau: dossiers 3, contacts 3, profiles 3, advisor plans 4, library 5, relations 1, interactions 3, follow-ups 1, threads 0, messages 0. DB trống: trước/sau dossiers 0, không có dòng bỏ qua.
+## T2.3b — Giữ hội thoại cũ
+
+Sửa cùng file migration. Không DROP `sca_threads` / `sca_messages`: đổi tên thành `sca_legacy_threads` / `sca_legacy_messages`, bật RLS chỉ chủ sở hữu (`authenticated` và `owner_id = auth.uid()`), bỏ trigger `sca_messages_touch_thread`, `sca_threads_updated_at` và hàm `sca_touch_thread_on_message`. Cuộc hẹn trỏ hồ sơ Source: nếu khớp contact thì ghi `source_ref` (id contact) vào log trước khi `dossier_id` về null.
+
+Đã chạy local: `db reset --version 20261204140000 --no-seed` + `npx tsx scripts/seedLegacyDossiers.ts` + `migration up` + `scripts/assertLegacyMigration.sql` (pass). Chạy lại file migration trên DB đã chuyển: dữ liệu còn, assert pass. `db reset --no-seed` đầy đủ trên DB trống: dossiers 0, legacy threads 0, legacy messages 0, skip 0, không còn cột `stage`, không còn bảng tên cũ. Không `db push`.
+
+Trên seed: trước `sca_dossiers` 6 (source 3, smart 3), `sca_threads` 2, `sca_messages` 3. Sau: dossiers 3, contacts 3, profiles 3, advisor plans 4, library 5, relations 1, interactions 3, follow-ups 1, `sca_legacy_threads` 2, `sca_legacy_messages` 3, rooms 0. Meeting Mai: `dossier_id` null, log `meeting_source_ref` với `source_ref` = id contact Mai.
 
 | ID | Mục | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|
@@ -86,7 +92,7 @@ Trên seed: trước `sca_dossiers` 6 (source 3, smart 3), `sca_threads` 2, `sca
 | P4.21 | `library_doc` → `sca_library_items` | migration T2.3 | ☑ | Link và ghi chú chuyển. File chỉ có đường dẫn máy (`file://`, `C:\…`) bỏ và ghi log. Ghi chú của hồ sơ Source ghi vào `notes` của contact |
 | P4.22 | `source_relation` → `sca_contact_relations` | migration T2.3 | ⚠ | Chỉ khi cả hai tên là contact Source. Tên chỉ có trên dossier smart, hoặc không có trong danh bạ, thì ghi log và không tạo dòng |
 | P4.23 | `interaction` / `upcoming` giữ format web | migration T2.3 | ☑ | Hồ sơ smart giữ trong `fields`: `Ngày: dd/mm/yyyy` rồi `Loại: <kind>`. Hồ sơ Source không còn dossier nên lịch sử sang `sca_interactions`, việc sắp tới có ngày sang `sca_follow_ups` |
-| P4.24 | Bỏ `stage`, `sca_threads`, `sca_messages` | migration T2.3 | ⚠ | Chat cũ là DM giả theo dossier, không có user đối ứng, không đưa vào `rooms`. Màn hiện tại vẫn đọc `stage` và `sca_threads` tới T6, nên app chưa mở được dữ liệu sau khi chuyển |
+| P4.24 | Bỏ `stage`; hội thoại cũ sang bảng legacy | migration T2.3b | ⚠ | Đã drop `stage`. `sca_threads` / `sca_messages` đổi tên `sca_legacy_threads` / `sca_legacy_messages` (seed: 2 thread, 3 message, đúng body), RLS owner-only, không còn trigger cũ, không copy sang `rooms`. App vẫn đọc tên bảng cũ tới T6.15 nên màn tin nhắn chưa mở hội thoại này. Cuộc hẹn Source khớp contact thì log `source_ref` (Mai) |
 
 ## A — Module /sca (160 hành động)
 
