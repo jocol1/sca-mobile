@@ -39,6 +39,14 @@ async function hydrateDuplicate(
   return { ...row, a, b };
 }
 
+export async function ignoreDuplicate(client: SupabaseClient, id: string): Promise<void> {
+  const { error } = await fromSca(client, "sca_duplicate_suggestions")
+    .update({ status: "ignored" } as never)
+    .eq("id", id)
+    .eq("status", "pending");
+  if (error) throw new Error(error.message);
+}
+
 export async function dismissDuplicateSuggestionsByIds(client: SupabaseClient, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   const { error } = await fromSca(client, "sca_duplicate_suggestions")

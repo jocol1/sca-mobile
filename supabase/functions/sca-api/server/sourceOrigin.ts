@@ -12,6 +12,11 @@ function asPersonalKind(raw: string): ScaSourceOrigin["sourceKind"] | undefined 
   return (PERSONAL_KINDS as readonly string[]).includes(raw) ? (raw as ScaSourceOrigin["sourceKind"]) : undefined;
 }
 
+export function encodeScaSourceOrigin(origin: ScaSourceOrigin): string {
+  if (!origin.sourceKind) return origin.source;
+  return origin.sourceDetail ? `${origin.sourceKind}:${origin.sourceDetail}` : origin.sourceKind;
+}
+
 export function parseScaSourceOrigin(raw: string | null | undefined): ScaSourceOrigin | null {
   const value = raw?.trim();
   if (!value) return null;

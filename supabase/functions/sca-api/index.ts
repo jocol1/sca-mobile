@@ -14,6 +14,7 @@ import { registerNetworkCleanupRoutes } from "./routes/network-cleanup.ts";
 import { registerOpportunityRoutes } from "./routes/opportunity.ts";
 import { registerPhotoRoutes } from "./routes/photo.ts";
 import { registerRelationTrendRoutes } from "./routes/relation-trend.ts";
+import { registerSaiRoutes } from "./routes/sai.ts";
 import { registerSearchRoutes } from "./routes/search.ts";
 
 const app = createScaApp(authenticateSca, (api) => {
@@ -32,6 +33,7 @@ const app = createScaApp(authenticateSca, (api) => {
   registerAdvisorRoutes(api);
   registerI18nRoutes(api);
   registerPhotoRoutes(api);
+  registerSaiRoutes(api);
 });
 
 Deno.serve((req) => app.fetch(rewriteScaRequest(req)));

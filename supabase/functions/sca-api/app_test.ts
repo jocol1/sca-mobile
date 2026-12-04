@@ -25,6 +25,7 @@ import { registerNetworkCleanupRoutes } from "./routes/network-cleanup.ts";
 import { registerOpportunityRoutes } from "./routes/opportunity.ts";
 import { registerPhotoRoutes } from "./routes/photo.ts";
 import { registerRelationTrendRoutes } from "./routes/relation-trend.ts";
+import { registerSaiRoutes } from "./routes/sai.ts";
 import { registerSearchRoutes } from "./routes/search.ts";
 
 const model: ScaResolvedModel = {
@@ -296,6 +297,47 @@ Deno.test("remaining sca routes keep the web validation errors", async () => {
   const denied = await anonymous.request("/sca-api/extract", { method: "POST", headers, body: "{}" });
   assertEquals(denied.status, 401);
   assertEquals(await denied.json(), SCA_UNAUTH_JSON);
+});
+
+Deno.test("sai import and google start keep the limits", async () => {
+  const app = createScaApp(async () => ({ user: { id: "user-1" }, supabase: {}, admin: {} }), (api) => {
+    registerSaiRoutes(api);
+  });
+  const headers = { Authorization: "Bearer session", "content-type": "application/json" };
+  const tooMany = await app.request("/sca-api/sai/integrations/import", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ contacts: Array.from({ length: 1001 }, () => ({ full_name: "An" })) }),
+  });
+  assertEquals(tooMany.status, 400);
+  assertEquals(await tooMany.json(), { error: "Mỗi lần nhập tối đa 1000 dòng." });
+
+  const empty = await app.request("/sca-api/sai/integrations/import", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ contacts: [] }),
+  });
+  assertEquals(empty.status, 400);
+  assertEquals(await empty.json(), { error: "Không có dòng nào để nhập." });
+
+  const savedClient = Deno.env.get("GOOGLE_CLIENT_ID");
+  const savedPublic = Deno.env.get("EXPO_PUBLIC_GOOGLE_CLIENT_ID");
+  Deno.env.delete("GOOGLE_CLIENT_ID");
+  Deno.env.delete("EXPO_PUBLIC_GOOGLE_CLIENT_ID");
+  try {
+    const google = await app.request("/sca-api/sai/integrations/google/start?origin=http://127.0.0.1", {
+      headers: { Authorization: "Bearer session" },
+    });
+    assertEquals(google.status, 400);
+    assertEquals(await google.json(), { error: "GOOGLE_CLIENT_ID is not configured" });
+  } finally {
+    if (savedClient) Deno.env.set("GOOGLE_CLIENT_ID", savedClient);
+    if (savedPublic) Deno.env.set("EXPO_PUBLIC_GOOGLE_CLIENT_ID", savedPublic);
+  }
+
+  const anon = createScaApp(async () => null);
+  const denied = await anon.request("/sca-api/sai/directory");
+  assertEquals(denied.status, 401);
 });
 
 Deno.test("redact strips bearer tokens and provider keys", () => {

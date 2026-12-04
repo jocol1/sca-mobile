@@ -41,3 +41,24 @@ Sửa kiểu Deno: `c.json` dùng `ContentfulStatusCode` (Hono `4.6.15`, vì `4.
 - ☐ P4.17 — pgvector vẫn để T3.3. Test happy-path từng route (có DB) để T3.4.
 
 `deno check` sạch. Deno test: 11 pass, 0 fail.
+
+## T3.3 — 2026-12-04 14:20
+
+Migration `20261204220000_sca_vector_google_tokens.sql`. Local only: `npx supabase db reset --no-seed` (không `db push`). `scripts/assertVector.sql` pass. `sca_match_contacts` trên DB trống trả 0 dòng.
+
+Google: đã DROP `access_token` / `refresh_token` trên `sca_google_accounts` và `sca_integrations`. Token chỉ còn ciphertext AES-GCM. Sync People API nằm ở edge (`POST /sai/integrations/google/sync`), mỗi trang 40 người. App không còn đọc token plaintext.
+
+Import trực tiếp `POST /sai/integrations/import`: tối đa 1000 dòng, insert từng đợt 40. Không chạy worker nền đếm embedding.
+
+Route `/sai` thêm contacts CRUD, groups/:id + members, duplicates/ignore, relations (đọc), notes, settings, integrations.
+
+- ☑ P4.17 (⚠ không `sca_ai_models`, trigger chỉ `sca_contacts`).
+- ☑ C-36, C-37, C-40, C-41, C-49, C-51, C-53, C-54, C-55, C-66, C-67, C-69, C-70, C-71, C-86, C-87, C-97.
+- ⚠ C-58 — mới GET relations, chưa POST/PATCH/DELETE.
+- ⚠ C-84 — `GET /sai/integrations/google/start` trả `{authUrl}`; cần `origin`.
+- ⚠ C-85 — callback là `POST {code, origin}` kèm Bearer. Web là GET HTML + cookie, edge không có cookie trình duyệt.
+- ⚠ C-88 — nhập thẳng trong request, không batch nền / preview file.
+- ⚠ C-97 — `follow_up_reminders` map `reminders_enabled`. Đã thêm `birthday_reminders`, `default_view`. Khóa dòng là `user_id`.
+- ☐ C-42–C-48, C-50, C-52, C-56, C-57, C-59–C-65, C-72–C-82, C-89–C-96, C-98–C-101 — avatar, share, bulk-delete, tags, scan, chat, storage, export. Để tiếp vì màn hình Phase 6 mới gọi.
+
+`deno check` sạch. Deno test không `--no-check`: 12 pass. `npx tsc --noEmit` pass. `npm test`: 315 pass.

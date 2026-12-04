@@ -3,6 +3,7 @@ import { SCA_CONTACT_SOURCES, SCA_VISIBILITIES, type ScaContactSource, type ScaV
 import { isBirthdayToday, isUpcomingBirthdayThisMonth } from "./birthdayMonth.ts";
 import { directoryCompanyOrFilter } from "./directoryCompanyFilter.ts";
 import { followUpInMonthWindow, isFollowUpToday } from "./dueState.ts";
+import { embedQuery, matchContactKeys } from "./embedQuery.ts";
 import { getContactGroup } from "./groupRepo.ts";
 import { aiQueryFromRules, applySmartRulesToQuery, structuredSmartRules } from "./smartGroupRules.ts";
 import { parseScaSourceOrigin, rowMatchesSourceOrigin } from "./sourceOrigin.ts";
@@ -298,6 +299,7 @@ async function listStaleScope(
 export async function listDirectory(
   client: SupabaseClient,
   params: ScaDirectoryFilters = {},
+  admin?: SupabaseClient,
 ): Promise<ScaDirectoryListResult> {
   const limit = Math.min(Math.max(params.limit ?? 40, 1), SCA_DIRECTORY_MAX_LIMIT);
   const offset = Math.max(params.offset ?? 0, 0);
@@ -379,9 +381,15 @@ export async function listDirectory(
     if (group?.kind === "smart") {
       const structured = structuredSmartRules(group.rules);
       const semantic = aiQueryFromRules(group.rules);
-      // No sca_embeddings yet: a semantic smart group matches nobody, same as an empty vector search.
-      if (semantic || structured.length === 0) query = query.eq("source_ref", "__no_smart_match__");
-      else query = applySmartRulesToQuery(query, structured);
+      if (structured.length) query = applySmartRulesToQuery(query, structured);
+      if (semantic) {
+        const embedding = admin ? await embedQuery(admin, semantic) : null;
+        const keys = embedding ? await matchContactKeys(client, embedding) : [];
+        if (keys.length === 0) query = query.eq("source_ref", "__no_smart_match__");
+        else query = query.in("source_ref", keys.slice(0, 200));
+      } else if (structured.length === 0) {
+        query = query.eq("source_ref", "__no_smart_match__");
+      }
     } else {
       query = query.contains("group_ids", [params.groupId]);
     }

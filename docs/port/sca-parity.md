@@ -65,7 +65,7 @@ Migration `supabase/migrations/20261204140000_sca_sources_directory.sql`. Đã `
 | P4.9 | `sca_notes` + `sca_contact_notes` | migration T2.2; `lib/sourceHub.ts` | ⚠ | Thêm `content`, `rows`, `entry_mode`, `sync_status` như web và giữ cột `body` để màn ghi chú hiện tại còn ghi. `sca_list_contact_notes.ai_indexed` luôn false vì không có bảng embedding |
 | P4.10 | Import batches + bucket `sca-imports` | migration T2.2 | ⚠ | Bảng và bucket như web, kể cả `paused`. Không có `sca_claim_import_batch`, `sca_bulk_insert_import_contacts`, `sca_refresh_import_batch_progress`, `sca_take_import_batch_queue` vì các hàm đó đếm `sca_embeddings` / `sca_index_queue` |
 | P4.11 | `sca_integrations` | migration T2.2 | ☑ | Nhiều tài khoản Google (`google_sub`). Token plaintext như web, chỉ chủ sở hữu đọc được |
-| P4.12 | `sca_google_accounts` mã hoá token | migration T2.2 | ⚠ | Thêm `access_token_ciphertext` và `refresh_token_ciphertext`, cùng kiểu AES-GCM với `ai_providers.api_key_ciphertext`. Client vẫn ghi `access_token` / `refresh_token` vì khoá nằm ở edge function, chưa có route đồng bộ Google (T3.3) |
+| P4.12 | `sca_google_accounts` mã hoá token | migration T2.2 + T3.3 | ☑ | T3.3 đã DROP cột plaintext trên `sca_google_accounts` và `sca_integrations`. Chỉ còn ciphertext. Sync ở edge |
 | P4.13 | Chat AI `sca_chat_sessions` / `sca_chat_messages` | migration T2.2 | ☑ | Kèm `proposal`, `action`, `agent_result` |
 | P4.14 | DM `rooms` / `room_participants` / `room_messages` | migration T2.2 | ⚠ | Chỉ phòng `dm` giữa user app (`dm_{id}_{id}`), `create_room` bắt `auth.uid()`. Bỏ nhóm, task, kế toán, ghim, reaction, file đính kèm, trạng thái đã xem — đó là chat CRM |
 | P4.15 | Storage `sca-files` file contact | migration T2.2 | ☑ | Policy cho `{owner}/{uuid}.ext` như web, vẫn cho `{owner}/library/{dossier}/…` |
@@ -85,7 +85,7 @@ Trên seed: trước `sca_dossiers` 6 (source 3, smart 3), `sca_threads` 2, `sca
 
 | ID | Mục | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|
-| P4.17 | Làm lại vector search (pgvector + sca_embeddings + sca_match_contacts) ở T3.3 | | ☐ | Chưa cài pgvector. T2.3 không tạo các bảng này |
+| P4.17 | Làm lại vector search (pgvector + sca_embeddings + sca_match_contacts) ở T3.3 | `supabase/migrations/20261204220000_sca_vector_google_tokens.sql` | ⚠ | Extension `vector` trong schema `extensions`. Bảng `sca_embeddings` (1536), `sca_index_queue`, `sca_index_state`. RPC `sca_match_contacts(vector, int, float, uuid)` giới hạn 200. Không có `sca_ai_models`: cột `model_key` text. Trigger chỉ trên `sca_contacts` (không HR). `db reset --no-seed` sạch, `scripts/assertVector.sql` pass, gọi hàm trả 0 dòng |
 | P4.18 | `stage=source` → `sca_contacts` | migration T2.3 | ☑ | 3 hồ sơ Source thành 3 contact, cùng id. Ngày sinh không đọc được thì để trống và ghi log |
 | P4.19 | `stage=smart` → dossier + `sca_smart_profiles` | migration T2.3 | ☑ | Đang dùng: `smart_active`. Đã archive: `smart_archived` và `data_status=discarded`. `source_ref` là id dossier vì hồ sơ smart cũ không có dòng Sources |
 | P4.20 | `counsel_*` → `sca_advisor_plans` | migration T2.3 | ☑ | Lịch sử `counsel_plans` thành từng dòng. Bản đang mở trùng lịch sử thì không thêm lần nữa. Quân sư không nhận thì dùng `gia_hu` và ghi log |
@@ -125,7 +125,7 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 | P5.5i | `GET/POST /i18n` | `routes/i18n.ts`, `server/i18nCatalog.ts` | ☑ | Catalog từ sca + smartContact + nhãn nav `sca*` |
 | P5.5j | `GET /photo` | `routes/photo.ts` | ☑ | `{url}` signed URL, không redirect 302 |
 | P5.5k | user-by-phone, smart-profiles, smart-message-peers | `routes/lookup.ts` | ☑ | |
-| P5.5l | Nhóm thông minh theo câu chữ / `sca_directory_full` | `server/directoryRepo.ts`, `groupRepo.ts` | ⚠ | Không có view `sca_directory_full` (P4.2): đọc `sca_directory`. Nhóm smart chỉ có `ai_query` khớp rỗng vì chưa có `sca_embeddings` (P4.17, T3.3). Nhóm smart có rule có cấu trúc vẫn lọc được |
+| P5.5l | Nhóm thông minh theo câu chữ / `sca_directory_full` | `server/directoryRepo.ts`, `server/embedQuery.ts` | ⚠ | Không có view `sca_directory_full` (P4.2): đọc `sca_directory`. Nhóm smart có `ai_query` gọi `embedQuery` rồi `sca_match_contacts`. Không có model embedding thì khớp rỗng. Rule có cấu trúc vẫn lọc |
 | P5.5m | Ghi chú cá nhân cho `find_common` | `server/userNotes.ts` | ⚠ | Web đọc bảng `notes`. App đọc `sca_notes` (`owner_id`, `content`) |
 
 ## A — Module /sca (160 hành động)
@@ -462,12 +462,12 @@ Nguồn đã đọc: `app/(shell)/smart-contact/**/page.tsx` (14 page), client t
 | C-33 | Redirect /relationships → /relationship-map?tab=relations | app/(shell)/smart-contact/relationships/page.tsx |  | ☐ | Chưa redirect |
 | C-34 | Settings: ScaLanguageSettings 7 ngôn ngữ | features/smart-contact-ai/components/settings/SettingsClient.tsx | app/(app)/settings.tsx | ⚠ | Chỉ vi/en; không dịch nền |
 | C-35 | Messages: ScaMessagesClient nhúng trong smart-contact | app/(shell)/smart-contact/messages/page.tsx | app/(app)/messages.tsx | ⚠ | Cùng lệch với A146–A150 |
-| C-36 | API GET dashboard | app/api/smart-contact-ai/dashboard/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-37 | API GET directory | app/api/smart-contact-ai/directory/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-36 | API GET dashboard | app/api/smart-contact-ai/dashboard/route.ts | `routes/sai.ts` | ☑ | `GET /sai/dashboard` |
+| C-37 | API GET directory | app/api/smart-contact-ai/directory/route.ts | `routes/sai.ts` | ☑ | `GET /sai/directory` cùng query web |
 | C-38 | API GET directory/facets | app/api/smart-contact-ai/directory/facets/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-39 | API POST directory/export | app/api/smart-contact-ai/directory/export/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-40 | API POST contacts | app/api/smart-contact-ai/contacts/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-41 | API GET/PATCH/DELETE contacts/[source]/[ref] | app/api/smart-contact-ai/contacts/[source]/[ref]/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-40 | API POST contacts | app/api/smart-contact-ai/contacts/route.ts | `routes/sai.ts` | ☑ | `POST /sai/contacts` |
+| C-41 | API GET/PATCH/DELETE contacts/[source]/[ref] | app/api/smart-contact-ai/contacts/[source]/[ref]/route.ts | `routes/sai.ts` | ☑ | ` /sai/contacts/:source/:ref` |
 | C-42 | API POST contacts/[source]/[ref]/avatar | app/api/smart-contact-ai/contacts/[source]/[ref]/avatar/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-43 | API GET/POST contacts/[source]/[ref]/notes | app/api/smart-contact-ai/contacts/[source]/[ref]/notes/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-44 | API PATCH/DELETE contacts/[source]/[ref]/notes/[id] | app/api/smart-contact-ai/contacts/[source]/[ref]/notes/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
@@ -475,16 +475,16 @@ Nguồn đã đọc: `app/(shell)/smart-contact/**/page.tsx` (14 page), client t
 | C-46 | API POST contacts/[source]/[ref]/share | app/api/smart-contact-ai/contacts/[source]/[ref]/share/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-47 | API POST contacts/bulk-delete | app/api/smart-contact-ai/contacts/bulk-delete/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-48 | API POST contacts/delete-by-source | app/api/smart-contact-ai/contacts/delete-by-source/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-49 | API GET duplicates | app/api/smart-contact-ai/duplicates/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-49 | API GET duplicates | app/api/smart-contact-ai/duplicates/route.ts | `routes/sai.ts` | ☑ | `GET /sai/duplicates`, `scan=1` gọi `sca_find_duplicates` |
 | C-50 | API POST duplicates/merge | app/api/smart-contact-ai/duplicates/merge/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-51 | API POST duplicates/ignore | app/api/smart-contact-ai/duplicates/ignore/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-51 | API POST duplicates/ignore | app/api/smart-contact-ai/duplicates/ignore/route.ts | `routes/sai.ts` | ☑ | `POST /sai/duplicates/ignore` |
 | C-52 | API POST duplicates/resolve | app/api/smart-contact-ai/duplicates/resolve/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-53 | API GET/POST groups | app/api/smart-contact-ai/groups/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-54 | API PATCH/DELETE groups/[id] | app/api/smart-contact-ai/groups/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-55 | API POST groups/[id]/members | app/api/smart-contact-ai/groups/[id]/members/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-53 | API GET/POST groups | app/api/smart-contact-ai/groups/route.ts | `routes/sai.ts` | ☑ | `GET/POST /sai/groups` |
+| C-54 | API PATCH/DELETE groups/[id] | app/api/smart-contact-ai/groups/[id]/route.ts | `routes/sai.ts` | ☑ | `/sai/groups/:id` |
+| C-55 | API POST groups/[id]/members | app/api/smart-contact-ai/groups/[id]/members/route.ts | `routes/sai.ts` | ☑ | `/sai/groups/:id/members` |
 | C-56 | API POST groups/from-ai | app/api/smart-contact-ai/groups/from-ai/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-57 | API GET/POST tags | app/api/smart-contact-ai/tags/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-58 | API GET/POST/PATCH/DELETE relations | app/api/smart-contact-ai/relations/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-58 | API GET/POST/PATCH/DELETE relations | app/api/smart-contact-ai/relations/route.ts | `routes/sai.ts` | ⚠ | Mới `GET /sai/relations`. Chưa ghi quan hệ |
 | C-59 | API GET/PUT/DELETE relations/layout | app/api/smart-contact-ai/relations/layout/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-60 | API GET/POST/PATCH/DELETE relations/lists | app/api/smart-contact-ai/relations/lists/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-61 | API GET/POST/PATCH/DELETE relations/tier-drafts | app/api/smart-contact-ai/relations/tier-drafts/route.ts |  | ☐ | Chưa handler trên sca-api |
@@ -492,12 +492,12 @@ Nguồn đã đọc: `app/(shell)/smart-contact/**/page.tsx` (14 page), client t
 | C-63 | API POST relation-check | app/api/smart-contact-ai/relation-check/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-64 | API POST relation-check/confirm | app/api/smart-contact-ai/relation-check/confirm/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-65 | API GET/POST network-analysis | app/api/smart-contact-ai/network-analysis/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-66 | API GET smart-people | app/api/smart-contact-ai/smart-people/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-67 | API GET/POST interactions | app/api/smart-contact-ai/interactions/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-66 | API GET smart-people | app/api/smart-contact-ai/smart-people/route.ts | `routes/sai.ts` | ☑ | `GET /sai/smart-people` |
+| C-67 | API GET/POST interactions | app/api/smart-contact-ai/interactions/route.ts | `routes/sai.ts` | ☑ | `/sai/interactions` |
 | C-68 | API DELETE interactions/[id] | app/api/smart-contact-ai/interactions/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-69 | API GET/POST/PATCH follow-ups | app/api/smart-contact-ai/follow-ups/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-70 | API GET/POST notes | app/api/smart-contact-ai/notes/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-71 | API GET/PATCH/DELETE notes/[id] | app/api/smart-contact-ai/notes/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-69 | API GET/POST/PATCH follow-ups | app/api/smart-contact-ai/follow-ups/route.ts | `routes/sai.ts` | ☑ | `/sai/follow-ups` |
+| C-70 | API GET/POST notes | app/api/smart-contact-ai/notes/route.ts | `routes/sai.ts` | ⚠ | `/sai/notes` trên `sca_notes`. Chưa `ai_draft` |
+| C-71 | API GET/PATCH/DELETE notes/[id] | app/api/smart-contact-ai/notes/[id]/route.ts | `routes/sai.ts` | ⚠ | Có PATCH/DELETE `/sai/notes/:id`. Chưa GET một ghi chú |
 | C-72 | API POST notes/[id]/extract | app/api/smart-contact-ai/notes/[id]/extract/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-73 | API POST notes/[id]/convert | app/api/smart-contact-ai/notes/[id]/convert/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-74 | API POST chat | app/api/smart-contact-ai/chat/route.ts |  | ☐ | Chưa handler trên sca-api |
@@ -509,12 +509,12 @@ Nguồn đã đọc: `app/(shell)/smart-contact/**/page.tsx` (14 page), client t
 | C-80 | API POST scan/document | app/api/smart-contact-ai/scan/document/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-81 | API POST scan/document/confirm | app/api/smart-contact-ai/scan/document/confirm/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-82 | API GET scan/document/mine | app/api/smart-contact-ai/scan/document/mine/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-83 | API GET integrations | app/api/smart-contact-ai/integrations/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-84 | API GET integrations/google/start | app/api/smart-contact-ai/integrations/google/start/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-85 | API GET integrations/google/callback | app/api/smart-contact-ai/integrations/google/callback/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-86 | API POST integrations/google/sync | app/api/smart-contact-ai/integrations/google/sync/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-87 | API DELETE integrations/google | app/api/smart-contact-ai/integrations/google/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-88 | API GET/POST integrations/import | app/api/smart-contact-ai/integrations/import/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-83 | API GET integrations | app/api/smart-contact-ai/integrations/route.ts | `routes/sai.ts` | ☑ | `GET /sai/integrations` không trả ciphertext |
+| C-84 | API GET integrations/google/start | app/api/smart-contact-ai/integrations/google/start/route.ts | `server/googleSync.ts` | ⚠ | `GET /sai/integrations/google/start` trả `{authUrl}`. Cần query `origin` |
+| C-85 | API GET integrations/google/callback | app/api/smart-contact-ai/integrations/google/callback/route.ts | `server/googleSync.ts` | ⚠ | `POST /sai/integrations/google/callback` `{code, origin}` + Bearer. Web là GET HTML vì cookie trình duyệt; edge không giữ cookie đó |
+| C-86 | API POST integrations/google/sync | app/api/smart-contact-ai/integrations/google/sync/route.ts | `server/googleSync.ts` | ☑ | People API trên edge, trang 40. Token chỉ ciphertext |
+| C-87 | API DELETE integrations/google | app/api/smart-contact-ai/integrations/google/route.ts | `routes/sai.ts` | ☑ | `DELETE /sai/integrations/google` |
+| C-88 | API GET/POST integrations/import | app/api/smart-contact-ai/integrations/import/route.ts | `server/directImport.ts` | ⚠ | `POST /sai/integrations/import` ghi thẳng, đợt 40, tối đa 1000. Không worker nền |
 | C-89 | API POST integrations/import/preview | app/api/smart-contact-ai/integrations/import/preview/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-90 | API POST integrations/import/commit | app/api/smart-contact-ai/integrations/import/commit/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-91 | API GET storage/summary | app/api/smart-contact-ai/storage/summary/route.ts |  | ☐ | Chưa handler trên sca-api |
@@ -523,7 +523,7 @@ Nguồn đã đọc: `app/(shell)/smart-contact/**/page.tsx` (14 page), client t
 | C-94 | API GET files/[id]/url | app/api/smart-contact-ai/files/[id]/url/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-95 | API GET files/[id]/raw | app/api/smart-contact-ai/files/[id]/raw/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-96 | API DELETE files/[id] | app/api/smart-contact-ai/files/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
-| C-97 | API GET/PATCH settings | app/api/smart-contact-ai/settings/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-97 | API GET/PATCH settings | app/api/smart-contact-ai/settings/route.ts | `server/settingsRepo.ts` | ⚠ | `/sai/settings`. Nhắc việc theo `reminders_enabled`. Khóa `user_id` |
 | C-98 | API GET settings/usage | app/api/smart-contact-ai/settings/usage/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-99 | API GET settings/export | app/api/smart-contact-ai/settings/export/route.ts |  | ☐ | Chưa handler trên sca-api |
 | C-100 | API POST settings/purge | app/api/smart-contact-ai/settings/purge/route.ts |  | ☐ | Chưa handler trên sca-api |
