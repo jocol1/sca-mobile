@@ -105,3 +105,16 @@ Lần đầu chạy `sca-api` với database thật (local) — các test T3 tr�
 Công cụ chạy lại: `node scripts/webLocal.mjs`, `node scripts/seedLocalUser.mjs` (chỉ nhận stack local).
 
 `npx tsc --noEmit` pass. `npm test`: 317 pass. `npx expo lint`: vẫn 3 error / 6 warning cũ.
+
+## Một phần T5.3, T6.5, T6.6 — 2026-12-04
+
+Màn hồ sơ `/sca/<id>`: header (yêu thích, Về Sources), tab Hồ sơ nhân vật (sửa tại chỗ, chân dung, điểm mạnh/hạn chế, ghi chú, lấy số điện thoại từ Nguồn) và sheet AI phân tích. Bấm vào người trong danh sách giờ mở màn này.
+
+Kiểm trên Expo web (375px và 800px) + Supabase local. Sửa một lỗi tìm ra khi kiểm: rời màn với ô tên đã xoá trắng sẽ ghi trống cả tên lẫn bí danh.
+
+- ☑ A5, A47, A50, A51.
+- ⚠ A53, A55–A59, U3, U9, U22, U24 — xem ghi chú trong parity.
+- ☐ A48, A49 (chờ tab thứ hai, T6.7), A52 (T6.3), A54 (T6.13).
+- Màn cũ `app/person/[id].tsx` còn nguyên; dashboard, lịch gặp, Sources vẫn link tới nó.
+
+`npx tsc --noEmit` pass. `npm test`: 317 pass. `npx expo lint`: vẫn 3 error / 6 warning cũ.

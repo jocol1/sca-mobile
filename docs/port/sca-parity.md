@@ -144,7 +144,7 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 | A2 | Tìm bằng giọng nói | `C\ScaMic.tsx` |  | ☐ | Chưa có ScaMic: cần thư viện nhận giọng nói và development build |
 | A3 | Xoá ô tìm | `C\PeopleMobileList.tsx`/`PeopleDesktopList.tsx` | components/sca/PeopleList.tsx; components/sca/PeopleMobileList.tsx; components/sca/PeopleDesktopList.tsx | ☑ | Kiểm trên Expo web + Supabase local |
 | A4 | Chip lọc `SCA_LIST_FILTERS`: all, recent (14 ngày), favorite, company; sắp xếp `sortDossiers` (ghim trước, mới nhất) | features/sca/components/PeopleList.tsx | components/sca/PeopleList.tsx; components/sca/PeopleMobileList.tsx; components/sca/PeopleDesktopList.tsx | ☑ | Kiểm trên Expo web + Supabase local: chip Yêu thích, Công ty; người ghim lên đầu. Dữ liệu test đều mới nên chip Gần đây chưa phân biệt được |
-| A5 | Mở người | `goPerson` |  | ☐ | Chờ màn hồ sơ (T6.5); bấm vào dòng chưa mở gì |
+| A5 | Mở người | `goPerson` | app/(app)/smart.tsx; app/sca/[id].tsx | ☑ | Kiểm trên Expo web + Supabase local: bấm vào người mở /sca/<id>; id không tồn tại về danh sách |
 | A6 | Thêm thủ công | `scaNewPersonHref` → `startManual` |  | ☐ | Chờ form người mới (T6.4); chưa hiện nút |
 | A7 | "AI thêm nhanh" | mở Smart Input sheet |  | ☐ | Chờ Smart Input (T6.3); chưa hiện nút |
 | A8 | Quick add | `openQuickAdd` |  | ☐ | Chờ Quick Add (T6.2); chưa hiện nút |
@@ -206,24 +206,24 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 
 | ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| A47 | Back | features/sca/components/SavedDossier.tsx | app/person/[id].tsx; components/ScreenHeader.tsx | ⚠ | Back tự chế |
-| A48 | Đổi tab / vuốt (<540px) | features/sca/components/SavedDossier.tsx | app/person/[id].tsx; components/TabStrip.tsx | ⚠ | Vuốt đổi tab tự viết; không ScaSwipeTabs <540px |
-| A49 | Ẩn/hiện side nav (lưu `sca-nav-hidden`) | features/sca/components/SavedDossier.tsx |  | ☐ | Chưa ẩn/hiện side nav, chưa key sca-nav-hidden |
-| A50 | Yêu thích | features/sca/components/SavedDossier.tsx | app/person/[id].tsx | ⚠ | Yêu thích qua supabase |
-| A51 | Về Sources | features/sca/components/SavedDossier.tsx | app/person/[id].tsx | ⚠ | Đổi stage trên sca_dossiers; web dùng sca_smart_profiles + promote/demote API |
-| A52 | "AI thêm nhanh" khoá theo người (chỉ tab profile) | features/sca/components/SavedDossier.tsx | app/person/[id].tsx | ⚠ | Nút phân tích/smart-input không khoá chỉ tab profile |
-| A53 | Phân tích AI 3 lựa chọn (dữ liệu hiện có / thêm thông tin / smart add) | features/sca/components/SavedDossier.tsx | components/AnalysisScopeSheet.tsx | ⚠ | Sheet tự chế; không 3 lựa chọn AnalyzeChoiceSheet |
-| A54 | Xem preview phân tích, tick đề xuất, áp dụng (PUT analyze accept), nhảy tới tab đích | features/sca/components/SavedDossier.tsx |  | ☐ | Chưa preview phân tích, tick đề xuất, PUT analyze |
-| A55 | Chọn hình mẫu lịch sử (self/ai/confirmed) | features/sca/components/SavedDossier.tsx | components/PortraitStrip.tsx | ⚠ | Dải chân dung tự chế; chưa PortraitPicker self/ai/confirmed |
+| A47 | Back | features/sca/components/SavedDossier.tsx | app/sca/[id].tsx; components/sca/SavedDossier.tsx | ☑ | Kiểm trên Expo web + Supabase local. Nút back cứng Android chưa thử |
+| A48 | Đổi tab / vuốt (<540px) | features/sca/components/SavedDossier.tsx |  | ☐ | Mới có một tab; làm cùng tab thứ hai (T6.7) |
+| A49 | Ẩn/hiện side nav (lưu `sca-nav-hidden`) | features/sca/components/SavedDossier.tsx |  | ☐ | Mới có một tab; làm cùng tab thứ hai (T6.7) |
+| A50 | Yêu thích | features/sca/components/SavedDossier.tsx | app/sca/[id].tsx; components/sca/SavedDossier.tsx | ☑ | Kiểm trên Expo web + Supabase local: POST dossiers/favorite 200 |
+| A51 | Về Sources | features/sca/components/SavedDossier.tsx | app/sca/[id].tsx; components/sca/SavedDossier.tsx | ☑ | Kiểm trên Expo web + Supabase local: có confirm, POST dossiers/demote 200, về danh sách |
+| A52 | "AI thêm nhanh" khoá theo người (chỉ tab profile) | features/sca/components/SavedDossier.tsx |  | ☐ | Chờ Smart Input (T6.3); chưa hiện nút |
+| A53 | Phân tích AI 3 lựa chọn (dữ liệu hiện có / thêm thông tin / smart add) | features/sca/components/SavedDossier.tsx | components/sca/AnalyzeChoiceSheet.tsx | ⚠ | Mới 2/3 lựa chọn (Smart add chờ T6.3), chưa có mic. AI chưa cấu hình ở local nên chỉ thử được báo lỗi 503; chưa thử 'Thêm thông tin' |
+| A54 | Xem preview phân tích, tick đề xuất, áp dụng (PUT analyze accept), nhảy tới tab đích | features/sca/components/SavedDossier.tsx |  | ☐ | AnalysisReviewSheet làm cùng tab Library (T6.13) |
+| A55 | Chọn hình mẫu lịch sử (self/ai/confirmed) | features/sca/components/SavedDossier.tsx | components/sca/PortraitStrip.tsx; components/sca/PortraitPicker.tsx | ⚠ | Kiểm trên Expo web + Supabase local: chọn vai trò + hình mẫu rồi ghim. AI đoán chưa thử (chưa cấu hình AI) |
 
 ### Tab Profile
 
 | ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| A56 | Sửa inline (PATCH full fields) | features/sca/components/ProfileTab.tsx | components/tabs/ProfilePane.tsx; lib/api.ts | ⚠ | Sửa inline rồi saveDossier; không PATCH fields của web |
-| A57 | Gọi điện | features/sca/components/ProfileTab.tsx | components/ContactActions.tsx; components/tabs/ProfilePane.tsx | ⚠ | Có tel:; layout không phải ProfileTab web |
-| A58 | Lấy số điện thoại từ source contact | features/sca/components/ProfileTab.tsx |  | ☐ | Chưa lấy số điện thoại từ source contact |
-| A59 | Sửa điểm mạnh/hạn chế/ghi chú | features/sca/components/ProfileTab.tsx | components/tabs/ProfilePane.tsx | ⚠ | Sửa điểm mạnh/hạn chế/ghi chú trong fields, không inline web |
+| A56 | Sửa inline (PATCH full fields) | features/sca/components/ProfileTab.tsx | components/sca/ProfileTab.tsx; components/sca/inline/InlineIdentityCard.tsx | ⚠ | Kiểm trên Expo web + Supabase local: lưu bằng Enter/nút, tự lưu khi mở dòng khác hoặc rời màn; bấm ra ngoài ô không tự lưu như web |
+| A57 | Gọi điện | features/sca/components/ProfileTab.tsx | components/sca/ProfileTab.tsx; components/sca/inline/InlineIdentityCard.tsx | ⚠ | Dùng tel:, chưa thử trên máy thật |
+| A58 | Lấy số điện thoại từ source contact | features/sca/components/ProfileTab.tsx | components/sca/inline/PhoneFromSource.tsx | ⚠ | Kiểm trên Expo web + Supabase local: 'Chọn từ Nguồn' chạy đúng. 'Lấy từ Nguồn' (người có liên kết Sources) chưa thử |
+| A59 | Sửa điểm mạnh/hạn chế/ghi chú | features/sca/components/ProfileTab.tsx | components/sca/ProfileTab.tsx | ⚠ | Kiểm trên Expo web + Supabase local: sửa điểm mạnh và ghi chú cá nhân. Chưa thử sửa Hạn chế |
 
 ### Tab Personality
 
@@ -387,15 +387,15 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 
 | ID | Mục | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| U1 | S1 People list | features/sca/components/PeopleList.tsx | app/(app)/smart.tsx; components/sca/PeopleList.tsx | ⚠ | Bố cục điện thoại và tablet theo web; chưa mở/thêm được người (T6.2–T6.5) |
+| U1 | S1 People list | features/sca/components/PeopleList.tsx | app/(app)/smart.tsx; components/sca/PeopleList.tsx | ⚠ | Bố cục điện thoại và tablet theo web; mở được hồ sơ; chưa thêm được người (T6.2–T6.4) |
 | U2 | S2 Form người mới | features/sca/components/ManualForm.tsx | app/add.tsx | ⚠ | Form rút gọn |
-| U3 | S3 Saved dossier | features/sca/components/SavedDossier.tsx | app/person/[id].tsx | ⚠ | Dossier 8 tab tự chế |
+| U3 | S3 Saved dossier | features/sca/components/SavedDossier.tsx | app/sca/[id].tsx; components/sca/SavedDossier.tsx | ⚠ | Mới có tab Hồ sơ nhân vật, chưa có menu chuyển tab; chưa thử máy thật |
 | U4 | S4 Trợ lý AI | features/sca/components/assistant/ScaAssistantHost.tsx | components/FloatingChatBot.tsx; app/chat-ai.tsx | ⚠ | Chat nổi + màn chat-ai, không trợ lý SCA |
 | U5 | S5 Danh sách tin nhắn | features/sca/components/messages/ScaMessagesClient.tsx | app/(app)/messages.tsx | ⚠ | List và thread gộp một màn |
 | U6 | S6 Thread tin nhắn | features/sca/components/messages/ScaMessageThread.tsx | app/(app)/messages.tsx | ⚠ | Thread trong cùng màn messages |
 | U7 | S7 Meeting prep | features/sca/components/meeting/MeetingPrepPanel.tsx | app/(app)/meetings.tsx | ⚠ | Màn cuộc hẹn riêng, không MeetingPrepPanel |
 | U8 | S8 Cài đặt ngôn ngữ | features/sca/i18n/ScaLanguageSettings.tsx | app/(app)/settings.tsx | ⚠ | 2 ngôn ngữ |
-| U9 | Tab profile | features/sca/components/ProfileTab.tsx | components/tabs/ProfilePane.tsx | ⚠ | Lưu trong fields[] của dossier; web dùng bảng/API riêng |
+| U9 | Tab profile | features/sca/components/ProfileTab.tsx | components/sca/ProfileTab.tsx | ⚠ | Chạy trên Expo web 375px và 800px; chưa thử máy thật |
 | U10 | Tab personality | features/sca/components/PsychInbox.tsx | components/tabs/PersonalityPane.tsx | ⚠ | Chỉ đọc, không inbox đề xuất |
 | U11 | Tab motive | features/sca/components/MotiveNeedsPyramid.tsx | components/tabs/MotivePane.tsx | ⚠ | Tháp tự viết |
 | U12 | Tab relations | features/sca/components/inline/InlinePowerMap.tsx | components/tabs/RelationsPane.tsx; app/power-map.tsx | ⚠ | Không power map 8 slot |
@@ -408,9 +408,9 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 | U19 | PersonContextMenu | features/sca/components/PersonContextMenu.tsx | components/sca/PersonContextMenu.tsx | ⚠ | Đủ mục trên Expo web; chưa thử máy thật |
 | U20 | ShareContactSheet | features/sca/components/ShareContactSheet.tsx | components/sca/ShareContactSheet.tsx | ⚠ | Chạy trên Expo web; chưa thử máy thật |
 | U21 | ContactsTransfer | features/sca/components/ContactsTransfer.tsx | components/sca/ContactsTransfer.tsx | ⚠ | Chạy trên Expo web; chưa thử máy thật |
-| U22 | AnalyzeChoiceSheet | features/sca/components/AnalyzeChoiceSheet.tsx | components/AnalysisScopeSheet.tsx | ⚠ | Khác 3 lựa chọn web |
+| U22 | AnalyzeChoiceSheet | features/sca/components/AnalyzeChoiceSheet.tsx | components/sca/AnalyzeChoiceSheet.tsx | ⚠ | 2/3 lựa chọn; chưa thử với AI thật |
 | U23 | AnalysisReviewSheet | features/sca/components/AnalysisReviewSheet.tsx |  | ☐ | Chưa có |
-| U24 | PortraitPicker | features/sca/components/PortraitPicker.tsx | components/PortraitStrip.tsx | ⚠ | Chưa picker self/ai/confirmed |
+| U24 | PortraitPicker | features/sca/components/PortraitPicker.tsx | components/sca/PortraitPicker.tsx | ⚠ | Chạy trên Expo web; chưa thử AI đoán và máy thật |
 | U25 | RelationMilestoneSheet | features/sca/components/RelationMilestoneSheet.tsx |  | ☐ | Chưa có |
 | U26 | LibraryAddSheet | features/sca/components/LibraryAddSheet.tsx |  | ☐ | Chưa có |
 | U27 | LibraryEditSheet | features/sca/components/LibraryEditSheet.tsx |  | ☐ | Chưa có |
