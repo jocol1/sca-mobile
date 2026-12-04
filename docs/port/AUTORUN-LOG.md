@@ -186,3 +186,12 @@ Theo yêu cầu của chủ dự án, vào project `cwzjzblkjbnzyywxowgw` (produ
 - Kiểm: không token → 401, preflight 204, số dòng khớp bản chạy thử. Chưa thử request có đăng nhập.
 - Các màn còn dùng schema cũ (`lib/api.ts`, `lib/sourceHub.ts`) và APK cũ không còn chạy đúng cho tới khi port xong.
 - Chưa đặt secret Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`).
+
+## 2026-12-04 — Ổn định sau deploy (ưu tiên chạy được, không thêm tính năng)
+
+Màn cũ gọi cột `stage` / bảng `sca_threads` không còn. Đã làm:
+- Ẩn tab Danh bạ, Tin nhắn và nút "Về Sources" (`lib/sca/features.ts`) tới khi port xong.
+- Tổng quan, Lịch gặp, form Thêm người (`/add`, mở lại từ tab Smart Contact) chuyển sang sca-api.
+- Sửa lệch giờ cuộc hẹn (lưu giờ UTC vào ô giờ máy); lỗi AI hiện đúng thông báo của server.
+- Ẩn công tắc Ngôn ngữ / Nhắc lịch trong Cài đặt vì bấm không đổi gì (T6.17).
+- Thử trên web + Supabase local; chưa thử Android thật, chưa thử ghi trên production.

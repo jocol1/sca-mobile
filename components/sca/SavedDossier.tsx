@@ -9,6 +9,7 @@ import { useScaFavorite } from "@/hooks/sca/useScaFavorite";
 import { useScaInlineSave } from "@/hooks/sca/useScaInlineSave";
 import { useScaLibrary } from "@/hooks/sca/useScaLibrary";
 import { demoteToSource } from "@/lib/sca/client/demoteToSource";
+import { SCA_SOURCES_SCREEN } from "@/lib/sca/features";
 import { scaAlert, scaConfirm } from "@/lib/sca/confirm";
 import { SCA_RETIRED_KEYS, SCA_REVIEW_TABS, SCA_TAB_MODE } from "@/lib/sca/constants";
 import { editFieldAt, inlineRows } from "@/lib/sca/core/inlineEdit";
@@ -206,17 +207,19 @@ export function SavedDossier({ dossier, onBack }: { dossier: ScaDossier; onBack:
   const actions = (
     <>
       <FavoriteStar on={dossier.isFavorite === true} onToggle={() => void favorite.toggle(dossier)} size={36} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={demoting ? t("sca", "demoting") : t("sca", "demoteToSource")}
-        disabled={demoting}
-        onPress={() => void demote()}
-        hitSlop={4}
-        style={({ pressed }) => [styles.demote, mdUp && styles.buttonWide, pressed && styles.pressed]}
-      >
-        {demoting ? <ActivityIndicator size="small" color={tw.slate700} /> : <FolderInput size={16} color={tw.slate700} />}
-        {mdUp ? <Text style={styles.demoteText}>{demoting ? t("sca", "demoting") : t("sca", "demoteShort")}</Text> : null}
-      </Pressable>
+      {SCA_SOURCES_SCREEN ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={demoting ? t("sca", "demoting") : t("sca", "demoteToSource")}
+          disabled={demoting}
+          onPress={() => void demote()}
+          hitSlop={4}
+          style={({ pressed }) => [styles.demote, mdUp && styles.buttonWide, pressed && styles.pressed]}
+        >
+          {demoting ? <ActivityIndicator size="small" color={tw.slate700} /> : <FolderInput size={16} color={tw.slate700} />}
+          {mdUp ? <Text style={styles.demoteText}>{demoting ? t("sca", "demoting") : t("sca", "demoteShort")}</Text> : null}
+        </Pressable>
+      ) : null}
       {tab === "profile" ? null : (
         <Pressable
           accessibilityRole="button"

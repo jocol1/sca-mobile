@@ -23,11 +23,14 @@ export default function AppModuleLayout() {
       }}
     >
       <Tabs.Screen name="dashboard" options={{ title: "Tổng quan" }} />
-      <Tabs.Screen name="sources" options={{ title: "Danh bạ" }} />
       <Tabs.Screen name="smart" options={{ title: "Smart Contact" }} />
       <Tabs.Screen name="meetings" options={{ title: "Lịch gặp gỡ" }} />
-      <Tabs.Screen name="messages" options={{ title: "Tin nhắn" }} />
       <Tabs.Screen name="settings" options={{ title: "Cài đặt" }} />
+      {/* Old screens read tables the new schema renamed or dropped; unreachable until they are ported. */}
+      <Tabs.Protected guard={false}>
+        <Tabs.Screen name="sources" />
+        <Tabs.Screen name="messages" />
+      </Tabs.Protected>
     </Tabs>
   );
 

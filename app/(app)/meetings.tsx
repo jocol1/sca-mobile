@@ -19,11 +19,12 @@ import {
   askChatAi,
   createMeeting,
   deleteMeeting,
-  listDossiers,
   listMeetings,
   updateMeeting,
 } from "../../lib/api";
 import { summarizeDossier } from "../../lib/chatAi";
+import { fromLocalInput, toLocalInput } from "../../lib/localTime";
+import { useScaDossierList } from "../../hooks/sca/useScaDossierList";
 import { useScaLayout } from "../../lib/layout";
 import { t } from "../../lib/strings";
 import { color } from "../../lib/theme";
@@ -35,7 +36,7 @@ const emptyForm = () => ({
   title: "",
   location: "",
   notes: "",
-  when: new Date().toISOString().slice(0, 16),
+  when: toLocalInput(new Date().toISOString()),
   dossierId: null as string | null,
   status: "planned" as ScaMeetingStatus,
 });
@@ -50,7 +51,8 @@ export default function MeetingsScreen() {
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
   const [brief, setBrief] = useState<string | null>(null);
-  const people = useQuery({ queryKey: ["sca-people"], queryFn: () => listDossiers("smart") });
+  // Same cache as the Smart Contact tab, so people added or removed there show up here.
+  const people = useScaDossierList();
   const q = useQuery({ queryKey: ["sca-meetings", filter], queryFn: () => listMeetings({ filter }) });
   const allMeetings = useQuery({ queryKey: ["sca-meetings", "all"], queryFn: () => listMeetings({ filter: "all" }) });
 
@@ -65,11 +67,6 @@ export default function MeetingsScreen() {
       .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
       .slice(0, 3);
   }, [allMeetings.data, form.dossierId, editing?.id]);
-  const counselHint =
-    prepPerson?.fields.find((f) => f.key === "counsel")?.value ||
-    prepPerson?.fields.find((f) => f.key === "counsel_ask")?.value ||
-    "";
-
   const invalidate = async () => {
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["sca-meetings"] }),
@@ -80,11 +77,13 @@ export default function MeetingsScreen() {
   const save = useMutation({
     mutationFn: async () => {
       if (!form.dossierId) throw new Error(t.meetingPersonRequired);
+      const startsAt = fromLocalInput(form.when);
+      if (!startsAt) throw new Error("Thời gian chưa đúng. Nhập dạng 2026-12-04T09:30.");
       const payload = {
         title: form.title,
         location: form.location,
         notes: form.notes,
-        startsAt: new Date(form.when).toISOString(),
+        startsAt,
         dossierId: form.dossierId,
         status: form.status,
       };
@@ -170,7 +169,7 @@ export default function MeetingsScreen() {
       title: item.title,
       location: item.location,
       notes: item.notes,
-      when: new Date(item.startsAt).toISOString().slice(0, 16),
+      when: toLocalInput(item.startsAt),
       dossierId: item.dossierId,
       status: item.status,
     });
@@ -251,11 +250,6 @@ export default function MeetingsScreen() {
                       .filter(Boolean)
                       .join(" · ") || "Smart Contact"}
                   </Text>
-                  {counselHint ? (
-                    <Text style={styles.prepCounsel}>Gợi ý: {counselHint}</Text>
-                  ) : (
-                    <Text style={styles.prepCounsel}>Chưa có gợi ý Quân sư — mở hồ sơ để bổ sung.</Text>
-                  )}
                   {pastWithPerson.length > 0 ? (
                     <View style={{ marginTop: 8, gap: 4 }}>
                       <Text style={styles.fieldLabel}>Lần gặp trước</Text>
@@ -272,7 +266,7 @@ export default function MeetingsScreen() {
                     style={styles.prepOpen}
                     onPress={() => {
                       setOpen(false);
-                      router.push(`/person/${prepPerson.id}`);
+                      router.push(`/sca/${prepPerson.id}`);
                     }}
                   >
                     <Text style={styles.link}>{t.meetingOpenSmart}</Text>

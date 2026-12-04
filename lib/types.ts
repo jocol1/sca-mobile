@@ -83,16 +83,11 @@ export type ScaMessage = {
 
 export type ScaDashboardStats = {
   totalSmart: number;
-  totalSource: number;
   new7d: number;
   missingPhone: number;
-  meetingsToday: number;
-  openThreads: number;
   upcomingMeetings: ScaMeeting[];
   /** Cuộc hẹn trong ngày (kể cả đã qua giờ). */
   todayMeetings: ScaMeeting[];
-  /** Smart thiếu counsel_ask / counsel — gợi ý chuẩn bị. */
-  needPrep: number;
 };
 
 export type ScaUserSettings = {

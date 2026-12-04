@@ -1,36 +1,38 @@
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { SCA_DOSSIERS_KEY } from "../hooks/sca/useScaDossierList";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { useAuth } from "../lib/auth";
-import { fieldsFromValues, hasRequiredIdentity, saveDossier } from "../lib/api";
+import { createSmartDossier, fieldsFromValues, hasRequiredIdentity } from "../lib/api";
 import { fieldLabel, t } from "../lib/strings";
 import { color } from "../lib/theme";
-import { SCA_CARD_KEYS, SCA_SOURCE_MAX, type ScaStage } from "../lib/types";
+import { SCA_CARD_KEYS } from "../lib/sca/core/inlineEdit";
+import type { ScaDossier } from "../lib/sca/types";
+import { asCoreDossier, SCA_SOURCE_MAX } from "../lib/types";
 
 export default function AddScreen() {
-  const { session } = useAuth();
+  const { session, ready } = useAuth();
   const client = useQueryClient();
-  const params = useLocalSearchParams<{ stage?: string }>();
-  const stage: ScaStage = params.stage === "source" ? "source" : "smart";
   const [draft, setDraft] = useState<Record<string, string>>({});
   const fields = useMemo(() => fieldsFromValues(draft), [draft]);
   const save = useMutation({
     mutationFn: () => {
       const sourceText = (draft.full_name || draft.alias || t.addPerson).slice(0, SCA_SOURCE_MAX);
-      return saveDossier({ sourceText, fields, stage });
+      return createSmartDossier({ sourceText, fields });
     },
     onSuccess: (dossier) => {
-      void client.invalidateQueries({ queryKey: ["sca-people"] });
-      void client.invalidateQueries({ queryKey: ["sca-sources"] });
+      // `/sca/[id]` sends an id the list does not hold back to the list, so add it before opening.
+      client.setQueryData<ScaDossier[]>(SCA_DOSSIERS_KEY, (list) => (list ? [asCoreDossier(dossier), ...list] : list));
+      void client.invalidateQueries({ queryKey: SCA_DOSSIERS_KEY });
       void client.invalidateQueries({ queryKey: ["sca-dashboard"] });
-      // Source = danh bạ thô; Smart mới vào hồ sơ nhân vật (8 tab).
-      router.replace(stage === "source" ? `/source-contact/${dossier.id}` : `/person/${dossier.id}`);
+      router.replace(`/sca/${dossier.id}`);
     },
   });
 
+  if (!ready) return null;
   if (!session) return <Redirect href="/login" />;
 
   return (

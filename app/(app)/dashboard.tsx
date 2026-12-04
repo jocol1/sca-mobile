@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ModuleScreen } from "../../components/ModuleScreen";
 import { getDashboardStats } from "../../lib/api";
@@ -12,8 +13,14 @@ export default function DashboardScreen() {
   const router = useRouter();
   const { tablet } = useScaLayout();
   const q = useQuery({ queryKey: ["sca-dashboard"], queryFn: getDashboardStats });
+  // The tab stays mounted: count again each time it is shown.
+  const { refetch } = q;
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+    }, [refetch]),
+  );
 
-  const total = (q.data?.totalSmart ?? 0) + (q.data?.totalSource ?? 0);
   const today = q.data?.todayMeetings ?? [];
   const upcoming = q.data?.upcomingMeetings ?? [];
 
@@ -34,65 +41,9 @@ export default function DashboardScreen() {
         ) : (
           <ScrollView contentContainerStyle={styles.body}>
             <View style={[styles.kpiRow, tablet && styles.kpiRowTablet]}>
-              <StatChip
-                label={t.dashTotal}
-                value={total}
-                onPress={() => router.navigate("/(app)/sources")}
-                wide={tablet}
-              />
-              <StatChip
-                label={t.dashNew7d}
-                value={q.data?.new7d ?? 0}
-                onPress={() => router.navigate("/(app)/sources")}
-                wide={tablet}
-              />
-              <StatChip
-                label={t.dashMissingPhone}
-                value={q.data?.missingPhone ?? 0}
-                onPress={() => router.navigate("/(app)/smart")}
-                wide={tablet}
-              />
-            </View>
-
-            <View style={[styles.grid, tablet && styles.gridTablet]}>
-              <StatCard label={t.dashSource} value={q.data?.totalSource ?? 0} onPress={() => router.navigate("/(app)/sources")} />
-              <StatCard label={t.dashSmart} value={q.data?.totalSmart ?? 0} onPress={() => router.navigate("/(app)/smart")} />
-              <StatCard
-                label={t.dashMeetingsToday}
-                value={q.data?.meetingsToday ?? 0}
-                onPress={() => router.navigate("/(app)/meetings")}
-              />
-              <StatCard label={t.dashThreads} value={q.data?.openThreads ?? 0} onPress={() => router.navigate("/(app)/messages")} />
-            </View>
-
-            <View style={[styles.section, tablet && styles.sectionTablet]}>
-              <View style={styles.sectionHead}>
-                <Text style={styles.sectionTitle}>{t.dashActions}</Text>
-                <Pressable onPress={() => router.push("/chat-ai")}>
-                  <Text style={styles.link}>Chat AI</Text>
-                </Pressable>
-              </View>
-              <ActionRow
-                label={t.dashMissingPhone}
-                value={q.data?.missingPhone ?? 0}
-                onPress={() => router.navigate("/(app)/smart")}
-              />
-              <ActionRow
-                label={t.dashNeedPrep}
-                value={q.data?.needPrep ?? 0}
-                onPress={() => router.navigate("/(app)/smart")}
-              />
-              <ActionRow
-                label={t.dashSource}
-                value={q.data?.totalSource ?? 0}
-                hint="Còn ở danh bạ thô"
-                onPress={() => router.navigate("/(app)/sources")}
-              />
-              <ActionRow
-                label={t.dashThreads}
-                value={q.data?.openThreads ?? 0}
-                onPress={() => router.navigate("/(app)/messages")}
-              />
+              <StatChip label={t.dashSmart} value={q.data?.totalSmart ?? 0} onPress={() => router.navigate("/(app)/smart")} wide={tablet} />
+              <StatChip label={t.dashNew7d} value={q.data?.new7d ?? 0} onPress={() => router.navigate("/(app)/smart")} wide={tablet} />
+              <StatChip label={t.dashMissingPhone} value={q.data?.missingPhone ?? 0} onPress={() => router.navigate("/(app)/smart")} wide={tablet} />
             </View>
 
             <View style={[styles.section, tablet && styles.sectionTablet]}>
@@ -117,7 +68,7 @@ export default function DashboardScreen() {
                         <Text style={styles.miniBtnText}>{t.dashPrepCta}</Text>
                       </Pressable>
                       {item.dossierId ? (
-                        <Pressable style={styles.miniBtnGhost} onPress={() => router.push(`/person/${item.dossierId}`)}>
+                        <Pressable style={styles.miniBtnGhost} onPress={() => router.push(`/sca/${item.dossierId}`)}>
                           <Text style={styles.miniBtnGhostText}>{t.dashOpenPerson}</Text>
                         </Pressable>
                       ) : null}
@@ -146,29 +97,6 @@ export default function DashboardScreen() {
   );
 }
 
-function ActionRow({
-  label,
-  value,
-  hint,
-  onPress,
-}: {
-  label: string;
-  value: number;
-  hint?: string;
-  onPress: () => void;
-}) {
-  if (!value) return null;
-  return (
-    <Pressable style={styles.action} onPress={onPress}>
-      <View style={{ flex: 1 }}>
-        <Text style={styles.actionLabel}>{label}</Text>
-        {hint ? <Text style={styles.actionHint}>{hint}</Text> : null}
-      </View>
-      <Text style={styles.actionValue}>{value}</Text>
-    </Pressable>
-  );
-}
-
 function StatChip({
   label,
   value,
@@ -184,15 +112,6 @@ function StatChip({
     <Pressable onPress={onPress} style={[styles.chip, wide && styles.chipWide]} disabled={!onPress}>
       <Text style={styles.chipValue}>{value}</Text>
       <Text style={styles.chipLabel}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function StatCard({ label, value, onPress }: { label: string; value: number; onPress?: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={styles.card} disabled={!onPress}>
-      <Text style={styles.value}>{value}</Text>
-      <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
 }
@@ -220,21 +139,6 @@ const styles = StyleSheet.create({
   chipWide: { minHeight: 84 },
   chipValue: { fontSize: 24, fontWeight: "800", color: color.leafText },
   chipLabel: { fontSize: 13, color: color.muted, fontWeight: "600", lineHeight: 18 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  gridTablet: { maxWidth: 720, alignSelf: "center", width: "100%" },
-  card: {
-    width: "47%",
-    flexGrow: 1,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: color.slate200,
-    backgroundColor: color.white,
-    padding: 16,
-    gap: 6,
-    minHeight: 88,
-  },
-  value: { fontSize: 26, fontWeight: "800", color: color.text },
-  label: { fontSize: 13, color: color.muted, fontWeight: "600", lineHeight: 18 },
   section: { gap: 10 },
   sectionTablet: { maxWidth: 720, alignSelf: "center", width: "100%" },
   sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
@@ -273,19 +177,4 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   miniBtnGhostText: { fontSize: 12, fontWeight: "700", color: color.leafText },
-  action: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#f1d4a0",
-    backgroundColor: "#fff8eb",
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    gap: 10,
-    minHeight: 56,
-  },
-  actionLabel: { fontSize: 15, fontWeight: "700", color: color.text },
-  actionHint: { fontSize: 13, color: color.muted, marginTop: 2 },
-  actionValue: { fontSize: 20, fontWeight: "800", color: color.amber },
 });

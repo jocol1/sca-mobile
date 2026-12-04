@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { scaFetch } from "./sca/http";
 import { editFieldAt } from "./sca/core/inlineEdit";
 import { dossierHeadline } from "./sca/core/person";
 import { hasRequiredIdentity as coreHasRequiredIdentity } from "./sca/fieldInput";
@@ -88,6 +89,18 @@ async function ownerId(): Promise<string> {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) throw new Error("Chưa đăng nhập.");
   return data.user.id;
+}
+
+/** Smart Contacts as sca-api lists them. The helpers below still read the old `stage` column: only unreachable screens call them. */
+export async function listSmartDossiers(): Promise<ScaDossier[]> {
+  const body = (await scaFetch("/api/sca/dossiers")) as { dossiers?: ScaDossier[] } | null;
+  return body?.dossiers ?? [];
+}
+
+export async function createSmartDossier(input: { sourceText: string; fields: ScaSavedField[] }): Promise<ScaDossier> {
+  const body = (await scaFetch("/api/sca/dossiers", { method: "POST", body: JSON.stringify(input) })) as { dossier?: ScaDossier } | null;
+  if (!body?.dossier) throw new Error("Không lưu được hồ sơ.");
+  return body.dossier;
 }
 
 export async function listDossiers(stage: ScaStage = "smart"): Promise<ScaDossier[]> {
@@ -201,7 +214,11 @@ export async function askChatAi(input: {
       dossierName: input.dossierName ?? "",
     },
   });
-  if (error) throw new Error(error.message || "Không gọi được Chat AI.");
+  if (error) {
+    // supabase-js hides the function's own message behind "non-2xx status code"; it is in the response body.
+    const reply = (await (error as { context?: Response }).context?.json?.().catch(() => null)) as { error?: unknown } | null | undefined;
+    throw new Error(typeof reply?.error === "string" ? reply.error : "Không gọi được Chat AI.");
+  }
   if (data?.error) throw new Error(String(data.error));
   return {
     answer: String(data?.answer ?? "").trim() || "Chưa có câu trả lời.",
@@ -229,68 +246,28 @@ export async function scanCardToDraft(
 }
 
 export async function getDashboardStats(): Promise<ScaDashboardStats> {
-  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const since = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const dayStart = new Date();
   dayStart.setHours(0, 0, 0, 0);
   const dayEnd = new Date();
   dayEnd.setHours(23, 59, 59, 999);
 
-  const [smart, source, recent, meetings, threads] = await Promise.all([
-    supabase.from("sca_dossiers").select("id, fields").eq("stage", "smart").is("archived_at", null),
-    supabase.from("sca_dossiers").select("id", { count: "exact", head: true }).eq("stage", "source").is("archived_at", null),
-    supabase
-      .from("sca_dossiers")
-      .select("id", { count: "exact", head: true })
-      .gte("created_at", since)
-      .is("archived_at", null),
-    supabase
-      .from("sca_meetings")
-      .select("id", { count: "exact", head: true })
-      .gte("starts_at", dayStart.toISOString())
-      .lte("starts_at", dayEnd.toISOString()),
-    supabase.from("sca_threads").select("id", { count: "exact", head: true }),
-  ]);
-
-  if (smart.error) throw new Error("Không tải được dashboard.");
-  const smartRows = (smart.data ?? []) as { fields: ScaSavedField[] | null }[];
-  const missingPhone = smartRows.filter((row) => {
-    const fields = Array.isArray(row.fields) ? row.fields : [];
-    return !fields.some((f) => f.key === "phone" && String(f.value || "").trim());
-  }).length;
-
-  const [upcoming, todayList] = await Promise.all([
+  const [people, upcoming, all] = await Promise.all([
+    listSmartDossiers(),
     listMeetings({ filter: "upcoming", limit: 5 }),
-    listMeetings({ filter: "all", limit: 40 }),
+    listMeetings({ filter: "all" }),
   ]);
-  const dayStartMs = dayStart.getTime();
-  const dayEndMs = dayEnd.getTime();
-  const todayMeetings = todayList
-    .filter((m) => {
-      const t = Date.parse(m.startsAt);
-      return t >= dayStartMs && t <= dayEndMs && m.status !== "cancelled";
-    })
-    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-
-  const needPrep = smartRows.filter((row) => {
-    const fields = Array.isArray(row.fields) ? row.fields : [];
-    const hasCounsel = fields.some(
-      (f) =>
-        (f.key === "counsel" || f.key === "counsel_ask" || f.key === "counsel_move") &&
-        String(f.value || "").trim(),
-    );
-    return !hasCounsel;
-  }).length;
+  const todayMeetings = all.filter((m) => {
+    const at = Date.parse(m.startsAt);
+    return at >= dayStart.getTime() && at <= dayEnd.getTime() && m.status !== "cancelled";
+  });
 
   return {
-    totalSmart: smartRows.length,
-    totalSource: source.count ?? 0,
-    new7d: recent.count ?? 0,
-    missingPhone,
-    meetingsToday: meetings.count ?? 0,
-    openThreads: threads.count ?? 0,
+    totalSmart: people.length,
+    new7d: people.filter((row) => Date.parse(row.createdAt) >= since).length,
+    missingPhone: people.filter((row) => !row.fields.some((f) => f.key === "phone" && f.value.trim())).length,
     upcomingMeetings: upcoming,
     todayMeetings,
-    needPrep,
   };
 }
 
