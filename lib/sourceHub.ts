@@ -78,33 +78,36 @@ export async function saveSourceFromFields(
 export async function listNotes(): Promise<ScaNote[]> {
   const { data, error } = await supabase
     .from("sca_notes")
-    .select("id, title, body, updated_at")
+    .select("id, title, body, content, updated_at")
     .order("updated_at", { ascending: false });
   if (error) throw new Error("Không tải được ghi chú.");
   return (data ?? []).map((row) => ({
     id: row.id as string,
     title: String(row.title ?? ""),
-    body: String(row.body ?? ""),
+    body: String(row.content ?? row.body ?? ""),
     updatedAt: String(row.updated_at),
   }));
 }
 
 export async function saveNote(input: { id?: string; title: string; body: string }): Promise<ScaNote> {
   const userId = await ownerId();
+  const text = input.body.trim();
   const payload = {
     owner_id: userId,
     title: input.title.trim() || "Ghi chú",
-    body: input.body.trim(),
+    body: text,
+    content: text,
+    entry_mode: "free",
   };
   const query = input.id
     ? supabase.from("sca_notes").update(payload).eq("id", input.id)
     : supabase.from("sca_notes").insert(payload);
-  const { data, error } = await query.select("id, title, body, updated_at").single();
+  const { data, error } = await query.select("id, title, body, content, updated_at").single();
   if (error || !data) throw new Error("Không lưu được ghi chú.");
   return {
     id: data.id as string,
     title: String(data.title ?? ""),
-    body: String(data.body ?? ""),
+    body: String(data.content ?? data.body ?? ""),
     updatedAt: String(data.updated_at),
   };
 }

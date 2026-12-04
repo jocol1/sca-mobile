@@ -45,8 +45,31 @@ Migration `supabase/migrations/20261204120000_sca_web_schema.sql`. Đã `npx sup
 | P3.3 | `sca_advisor_plans` | migration T2.1 | ☑ | `authenticated` không có UPDATE |
 | P3.4 | `sca_network_notes`, `sca_library_items` | migration T2.1 | ☑ | RLS owner |
 | P3.5 | `sca_ui_translations` + `language` 7 mã | migration T2.1 | ☑ | Đọc: mọi user đăng nhập. Ghi: service role |
-| P3.6 | RPC phone + quick search | migration T2.1 | ⚠ | Phone dùng `profiles.disabled_at` vì app không có `status`/`blocked`. `sca_directory` tạm đọc `sca_dossiers` tới T2.2 |
-| P3.7 | Bucket `sca-files` | migration T2.1 | ☑ | Private, 50MB, mime như web. Path `{owner}/library/{dossier}/…` |
+| P3.6 | RPC phone + quick search | migration T2.1 | ⚠ | Phone dùng `profiles.disabled_at` vì app không có `status`/`blocked`. View `sca_directory` tạm đã được T2.2 thay bằng danh bạ Sources |
+| P3.7 | Bucket `sca-files` | migration T2.1 + T2.2 | ☑ | Private, 50MB, mime như web. Path thư viện `{owner}/library/{dossier}/…` và file contact `{owner}/{uuid}.ext` |
+
+## T2.2 — Danh bạ Sources và bảng smart-contact-ai
+
+Migration `supabase/migrations/20261204140000_sca_sources_directory.sql`. Đã `npx supabase db reset` trên local (`127.0.0.1:54322`). Không `db push`. Giữ `profiles`, `ai_providers`, `ai_usage`, `app_settings`, `sca_meetings`, `sca_google_accounts`, `sca_threads`, `sca_messages` (chat cũ để T2.3).
+
+| ID | Mục | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|
+| P4.1 | `sca_contacts` | migration T2.2 | ☑ | Cột web của contact cá nhân, kể cả `source_kind`, `source_account`, import row |
+| P4.2 | View `sca_directory` | migration T2.2 | ⚠ | Chỉ contact `external` của chủ sở hữu. Bỏ nhánh nhân viên nội bộ (`profiles`), `pending_profiles`, vòng đời HR, `sca_directory_full`. App không có tenant |
+| P4.3 | Overlay | migration T2.2 | ⚠ | Đọc được overlay `owner_id` null. Không cho user ghi overlay cả công ty — không có thư mục dùng chung |
+| P4.4 | Visibility `company` | migration T2.2 | ⚠ | Cột và check giữ như web. Policy chỉ `owner_id = auth.uid()`. Không chia sẻ contact trong công ty vì không có tenant |
+| P4.5 | Trùng: suggestions, bỏ qua, gộp | migration T2.2 | ⚠ | Bỏ qua là `status = ignored`, không có bảng dismiss riêng. `sca_find_duplicates` chỉ khớp SĐT/email. Không quét vector vì không có `sca_embeddings` |
+| P4.6 | Interactions, follow-ups | migration T2.2 | ☑ | RLS chủ sở hữu |
+| P4.7 | Groups, members, tags | migration T2.2 | ☑ | Nhóm tay/thông minh, preset customer/partner/friend/vip, thành viên theo `source` + `source_ref` |
+| P4.8 | Relations, lists, tier drafts, layout, graph, path | migration T2.2 | ⚠ | Bảng và RPC có. `sca_relation_graph` chỉ gắn tên contact `external` của mình, không đọc hồ sơ nhân sự |
+| P4.9 | `sca_notes` + `sca_contact_notes` | migration T2.2; `lib/sourceHub.ts` | ⚠ | Thêm `content`, `rows`, `entry_mode`, `sync_status` như web và giữ cột `body` để màn ghi chú hiện tại còn ghi. `sca_list_contact_notes.ai_indexed` luôn false vì không có bảng embedding |
+| P4.10 | Import batches + bucket `sca-imports` | migration T2.2 | ⚠ | Bảng và bucket như web, kể cả `paused`. Không có `sca_claim_import_batch`, `sca_bulk_insert_import_contacts`, `sca_refresh_import_batch_progress`, `sca_take_import_batch_queue` vì các hàm đó đếm `sca_embeddings` / `sca_index_queue` |
+| P4.11 | `sca_integrations` | migration T2.2 | ☑ | Nhiều tài khoản Google (`google_sub`). Token plaintext như web, chỉ chủ sở hữu đọc được |
+| P4.12 | `sca_google_accounts` mã hoá token | migration T2.2 | ⚠ | Thêm `access_token_ciphertext` và `refresh_token_ciphertext`, cùng kiểu AES-GCM với `ai_providers.api_key_ciphertext`. Client vẫn ghi `access_token` / `refresh_token` vì khoá nằm ở edge function, chưa có route đồng bộ Google (T3.3) |
+| P4.13 | Chat AI `sca_chat_sessions` / `sca_chat_messages` | migration T2.2 | ☑ | Kèm `proposal`, `action`, `agent_result` |
+| P4.14 | DM `rooms` / `room_participants` / `room_messages` | migration T2.2 | ⚠ | Chỉ phòng `dm` giữa user app (`dm_{id}_{id}`), `create_room` bắt `auth.uid()`. Bỏ nhóm, task, kế toán, ghim, reaction, file đính kèm, trạng thái đã xem — đó là chat CRM |
+| P4.15 | Storage `sca-files` file contact | migration T2.2 | ☑ | Policy cho `{owner}/{uuid}.ext` như web, vẫn cho `{owner}/library/{dossier}/…` |
+| P4.16 | Bỏ CRM | migration T2.2 | ⚠ | Không tenant, không HR, không nhân viên nội bộ, không superadmin, không `pending_profiles` |
 
 ## A — Module /sca (160 hành động)
 
