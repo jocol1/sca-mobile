@@ -284,15 +284,15 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 
 | ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
 |---|---|---|---|---|---|
-| A95 | Chọn mục tiêu (acquaint, maintain, business, partner, learn, other) | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx; lib/strategyPlan.ts | ⚠ | Mục tiêu/trạng thái/cho-nhận lưu JSON field strategy, không StrategyPlanBoard web |
-| A96 | Trạng thái quan hệ (new, met, cooperating, close) | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx; lib/strategyPlan.ts | ⚠ | Mục tiêu/trạng thái/cho-nhận lưu JSON field strategy, không StrategyPlanBoard web |
-| A97 | Sửa "mình cho"/"họ cho" | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx; lib/strategyPlan.ts | ⚠ | Mục tiêu/trạng thái/cho-nhận lưu JSON field strategy, không StrategyPlanBoard web |
-| A98 | Thêm hành động (task/event, có ngày) | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx | ⚠ | Thêm task/event không có ngày lịch |
-| A99 | Sửa/xoá hành động | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx | ⚠ | Xoá được; không sửa nội dung hành động |
-| A100 | Chạm trạng thái xoay todo→doing→done | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx; lib/strategyPlan.ts | ⚠ | Xoay trạng thái local; không lưu như web |
-| A101 | Tạo sự kiện lịch | features/sca/components/StrategyPlanBoard.tsx |  | ☐ | Nút lịch chỉ thêm action kind=event trong JSON, không tạo sự kiện lịch |
-| A102 | Áp dụng kế hoạch AI gợi ý | features/sca/components/StrategyPlanBoard.tsx | lib/strategyPlan.ts suggestActionsFromFields | ⚠ | Gợi ý rule từ field; không kế hoạch AI của web |
-| A103 | Mở timeline | features/sca/components/StrategyPlanBoard.tsx |  | ☐ | Chưa mở timeline chiến lược |
+| A95 | Chọn mục tiêu (acquaint, maintain, business, partner, learn, other) | features/sca/components/StrategyPlanBoard.tsx | components/sca/strategy/StrategyPlanBoard.tsx | ☑ | Expo web 375px + Supabase local |
+| A96 | Trạng thái quan hệ (new, met, cooperating, close) | features/sca/components/StrategyPlanBoard.tsx | components/sca/strategy/StrategyDirection.tsx | ☑ | Như web hiện tại: hiện trạng đọc từ Xu hướng quan hệ, không chọn tay (trạng thái cũ chỉ hiện khi chưa có mốc) |
+| A97 | Sửa "mình cho"/"họ cho" | features/sca/components/StrategyPlanBoard.tsx |  | ⚠ | Web hiện tại không còn ô 'mình cho / họ cho' trên màn; dữ liệu vẫn được giữ khi lưu |
+| A98 | Thêm hành động (task/event, có ngày) | features/sca/components/StrategyPlanBoard.tsx | components/sca/strategy/StrategyPlanBoard.tsx | ⚠ | Web mở form Task của CRM; app dùng form tên + ngày (ngày để trống tự lấy dịp, ví dụ sinh nhật) |
+| A99 | Sửa/xoá hành động | features/sca/components/StrategyPlanBoard.tsx | components/sca/strategy/ActionRow.tsx | ☑ | Sửa ngày, đổi loại/trạng thái, xoá; sửa tên chưa bấm thử |
+| A100 | Chạm trạng thái xoay todo→doing→done | features/sca/components/StrategyPlanBoard.tsx | components/sca/strategy/ActionRow.tsx | ☑ | Điện thoại: đổi trong menu ⋯ (giống web hẹp) |
+| A101 | Tạo sự kiện lịch | features/sca/components/StrategyPlanBoard.tsx |  | ⚠ | Ẩn nút Tạo lịch hẹn tới khi có màn cuộc gặp (T6.16) |
+| A102 | Áp dụng kế hoạch AI gợi ý | features/sca/components/StrategyPlanBoard.tsx | components/sca/strategy/StrategyDirection.tsx | ☑ | Với đề xuất nạp sẵn; 'Áp dụng định hướng' chưa bấm thử |
+| A103 | Mở timeline | features/sca/components/StrategyPlanBoard.tsx | components/sca/panels/StrategyPanel.tsx | ☑ |  |
 
 ### Tab Quân sư
 

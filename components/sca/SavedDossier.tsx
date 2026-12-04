@@ -22,6 +22,7 @@ import { FavoriteStar } from "./FavoriteStar";
 import { InlineFieldRow } from "./inline/InlineFieldRow";
 import { HistoryPanel } from "./panels/HistoryPanel";
 import { MotivePanel } from "./panels/MotivePanel";
+import { StrategyPanel } from "./panels/StrategyPanel";
 import { PortraitStrip } from "./PortraitStrip";
 import { ProfileTab } from "./ProfileTab";
 import { PsychInbox } from "./PsychInbox";
@@ -32,7 +33,7 @@ import { AiProposalList } from "./tabs/AiProposalList";
 const keptInCache = () => {};
 
 /** Sections with a screen so far; the others join the nav as they are ported. */
-const PORTED: ReadonlySet<ScaTabId> = new Set<ScaTabId>(["profile", "history", "personality", "motive"]);
+const PORTED: ReadonlySet<ScaTabId> = new Set<ScaTabId>(["profile", "history", "personality", "motive", "strategy"]);
 const PORTED_TABS = SCA_REVIEW_TABS.filter((id) => PORTED.has(id));
 
 /** One person: header, section nav and the section's content. */
@@ -122,6 +123,14 @@ export function SavedDossier({ dossier, onBack }: { dossier: ScaDossier; onBack:
         <>
           {banner}
           <HistoryPanel {...shared} />
+        </>
+      );
+    }
+    if (tab === "strategy") {
+      return (
+        <>
+          {banner}
+          <StrategyPanel {...shared} />
         </>
       );
     }

@@ -577,6 +577,7 @@ export const sca = {
   strategyActions: { default: "Kế hoạch hành động", en: "Action plan", vi: "Kế hoạch hành động" },
   strategyPreviewActions: { default: "{n} việc", en: "{n} steps", vi: "{n} việc" },
   strategyActionsEmpty: { default: "Chưa có việc nào. Bấm Thêm việc, Tạo lịch hẹn, hoặc chọn từ AI gợi ý kế hoạch.", en: "Nothing planned yet. Tap Add task or Book a meeting, or pick from the AI plan suggestions.", vi: "Chưa có việc nào. Bấm Thêm việc, Tạo lịch hẹn, hoặc chọn từ AI gợi ý kế hoạch." },
+  strategyActionsEmptyNoEvent: { default: "Chưa có việc nào. Bấm Thêm việc, hoặc chọn từ AI gợi ý kế hoạch.", en: "Nothing planned yet. Tap Add task, or pick from the AI plan suggestions.", vi: "Chưa có việc nào. Bấm Thêm việc, hoặc chọn từ AI gợi ý kế hoạch." },
   strategyGoalNote: { default: "Ghi chú mục tiêu", en: "Goal note", vi: "Ghi chú mục tiêu" },
   strategyGoalNoteAdd: { default: "Thêm ghi chú mục tiêu", en: "Add a goal note", vi: "Thêm ghi chú mục tiêu" },
   strategyTrendIs: { default: "Xu hướng: {trend}", en: "Trend: {trend}", vi: "Xu hướng: {trend}" },

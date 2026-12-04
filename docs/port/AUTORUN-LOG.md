@@ -144,3 +144,10 @@ Tab Xu hướng quan hệ: biểu đồ (react-native-svg), thêm mốc, AI nh�
 
 - ☑ A85, A88–A93. ⚠ A86 (web cũng không có), A87 (chưa có AI thật), A94 (chờ T6.16; thêm chuỗi historyUpcomingEmptyNoCreate vì câu của web nhắc nút Tạo lịch).
 - Chưa thử: màn rộng, máy thật.
+
+## T6.11 — 2026-12-04
+
+Tab Chiến lược quan hệ: mục tiêu, ghi chú, hiện trạng, kế hoạch hành động, AI gợi ý. Thêm chuỗi strategyActionsEmptyNoEvent.
+
+- ☑ A95, A96, A99, A100, A102, A103. ⚠ A97 (web không còn ô), A98 (form riêng thay Task của CRM), A101 (chờ T6.16).
+- Các nút lưu bị khoá khi đang lưu để hai lần chạm liền không ghi đè nhau. Chưa thử: màn rộng, máy thật.
