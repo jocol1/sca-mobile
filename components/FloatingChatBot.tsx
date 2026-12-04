@@ -1,7 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Dimensions,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -9,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -20,7 +20,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MessageCircle, Minus, Send, X } from "lucide-react-native";
+import { GripHorizontal, MessageCircle, Minus, Send, X } from "lucide-react-native";
 import { askChatAi, extractFields, saveDossier } from "../lib/api";
 import {
   buildCounselAnswer,
@@ -40,27 +40,30 @@ type Bubble =
 
 const QUICK = ["Chuẩn bị buổi gặp", "Tóm tắt hồ sơ", "Gợi ý chiến lược"];
 const FAB = 56;
-const PANEL_W = Math.min(360, Dimensions.get("window").width - 24);
-const PANEL_H = Math.min(520, Dimensions.get("window").height * 0.62);
+const EDGE = 12;
+const SNAP = { duration: 400, dampingRatio: 0.8 } as const;
 
 type Props = {
   dossier: ScaDossier;
-  /** Hide header Chat button duplication when fab is present */
   visible?: boolean;
 };
 
 export function FloatingChatBot({ dossier, visible = true }: Props) {
   const insets = useSafeAreaInsets();
+  const { width: winW, height: winH } = useWindowDimensions();
   const qc = useQueryClient();
-  const win = Dimensions.get("window");
-  const startX = win.width - FAB - 16;
-  const startY = win.height - FAB - insets.bottom - 88;
+  const panelW = Math.min(360, winW - 24);
+  const panelH = Math.min(520, winH * 0.62);
 
-  const x = useSharedValue(startX);
-  const y = useSharedValue(startY);
-  const dragX = useSharedValue(0);
-  const dragY = useSharedValue(0);
+  const x = useSharedValue(winW - FAB - EDGE);
+  const y = useSharedValue(winH - FAB - insets.bottom - 88);
+  const originX = useSharedValue(0);
+  const originY = useSharedValue(0);
   const openProg = useSharedValue(0);
+  const boundsW = useSharedValue(winW);
+  const boundsH = useSharedValue(winH);
+  const topSafe = useSharedValue(insets.top);
+  const bottomSafe = useSharedValue(insets.bottom);
 
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -72,6 +75,17 @@ export function FloatingChatBot({ dossier, visible = true }: Props) {
     },
   ]);
   const listRef = useRef<FlatList<Bubble>>(null);
+
+  useEffect(() => {
+    boundsW.set(winW);
+    boundsH.set(winH);
+    topSafe.set(insets.top);
+    bottomSafe.set(insets.bottom);
+    const maxX = winW - FAB - EDGE;
+    const maxY = winH - FAB - insets.bottom - EDGE;
+    x.set(Math.min(Math.max(EDGE, x.get()), maxX));
+    y.set(Math.min(Math.max(insets.top + EDGE, y.get()), maxY));
+  }, [winW, winH, insets.top, insets.bottom, boundsW, boundsH, topSafe, bottomSafe, x, y]);
 
   const ask = useMutation({
     mutationFn: async (raw: string) => {
@@ -134,47 +148,80 @@ export function FloatingChatBot({ dossier, visible = true }: Props) {
     openProg.set(withSpring(next ? 1 : 0, { duration: 320, dampingRatio: 0.85 }));
   }
 
-  const pan = Gesture.Pan()
-    .minDistance(6)
+  function clampPos(nx: number, ny: number) {
+    "worklet";
+    const maxX = boundsW.get() - FAB - EDGE;
+    const maxY = boundsH.get() - FAB - bottomSafe.get() - EDGE;
+    return {
+      x: Math.min(Math.max(EDGE, nx), maxX),
+      y: Math.min(Math.max(topSafe.get() + EDGE, ny), maxY),
+    };
+  }
+
+  function snapX(nx: number, vx: number) {
+    "worklet";
+    const mid = boundsW.get() / 2;
+    const projected = nx + vx * 0.05;
+    return projected < mid ? EDGE : boundsW.get() - FAB - EDGE;
+  }
+
+  const movePan = Gesture.Pan()
     .onBegin(() => {
-      dragX.set(x.get());
-      dragY.set(y.get());
+      originX.set(x.get());
+      originY.set(y.get());
     })
     .onUpdate((e) => {
-      const nx = Math.min(Math.max(8, dragX.get() + e.translationX), win.width - FAB - 8);
-      const ny = Math.min(
-        Math.max(insets.top + 8, dragY.get() + e.translationY),
-        win.height - FAB - insets.bottom - 8,
-      );
-      x.set(nx);
-      y.set(ny);
+      const next = clampPos(originX.get() + e.translationX, originY.get() + e.translationY);
+      x.set(next.x);
+      y.set(next.y);
     })
-    .onEnd(() => {
-      const snapLeft = x.get() < win.width / 2;
-      const target = snapLeft ? 12 : win.width - FAB - 12;
-      x.set(withSpring(target, { duration: 400, dampingRatio: 0.8 }));
+    .onEnd((e) => {
+      const next = clampPos(originX.get() + e.translationX, originY.get() + e.translationY);
+      x.set(withSpring(snapX(next.x, e.velocityX), { ...SNAP, velocity: e.velocityX }));
+      y.set(withSpring(next.y, { ...SNAP, velocity: e.velocityY }));
     });
 
-  const tap = Gesture.Tap().onEnd(() => {
+  const fabPan = Gesture.Pan()
+    .activeOffsetX([-10, 10])
+    .activeOffsetY([-10, 10])
+    .onBegin(() => {
+      originX.set(x.get());
+      originY.set(y.get());
+    })
+    .onUpdate((e) => {
+      const next = clampPos(originX.get() + e.translationX, originY.get() + e.translationY);
+      x.set(next.x);
+      y.set(next.y);
+    })
+    .onEnd((e) => {
+      const next = clampPos(originX.get() + e.translationX, originY.get() + e.translationY);
+      x.set(withSpring(snapX(next.x, e.velocityX), { ...SNAP, velocity: e.velocityX }));
+      y.set(withSpring(next.y, { ...SNAP, velocity: e.velocityY }));
+    });
+
+  const fabTap = Gesture.Tap().maxDuration(220).onEnd(() => {
     runOnJS(setOpenJS)(true);
   });
 
-  const fabGesture = Gesture.Exclusive(pan, tap);
+  const fabGesture = Gesture.Exclusive(fabPan, fabTap);
 
   const fabStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: x.get() }, { translateY: y.get() }],
-    opacity: openProg.get() > 0.2 ? 0 : 1,
+    opacity: openProg.get() > 0.15 ? 0 : 1,
   }));
 
   const panelStyle = useAnimatedStyle(() => {
     const p = openProg.get();
+    const rawLeft = x.get() + FAB - panelW;
+    const left = Math.min(Math.max(EDGE, rawLeft), boundsW.get() - panelW - EDGE);
+    const rawTop = y.get() - panelH + FAB;
+    const top = Math.min(
+      Math.max(topSafe.get() + EDGE, rawTop),
+      boundsH.get() - panelH - bottomSafe.get() - EDGE,
+    );
     return {
       opacity: p,
-      transform: [
-        { translateX: x.get() + FAB - PANEL_W },
-        { translateY: Math.min(y.get() - PANEL_H + FAB, win.height - PANEL_H - insets.bottom - 12) },
-        { scale: 0.94 + 0.06 * p },
-      ],
+      transform: [{ translateX: left }, { translateY: top }, { scale: 0.94 + 0.06 * p }],
     };
   });
 
@@ -190,20 +237,26 @@ export function FloatingChatBot({ dossier, visible = true }: Props) {
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-      <Animated.View style={[styles.panelWrap, panelStyle]} pointerEvents={open ? "auto" : "none"}>
+      <Animated.View
+        style={[styles.panelWrap, { width: panelW, height: panelH }, panelStyle]}
+        pointerEvents={open ? "auto" : "none"}
+      >
         <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.panel}>
-          <View style={styles.panelHead}>
-            <MessageCircle size={16} color={color.leafText} />
-            <Text style={styles.panelTitle} numberOfLines={1}>
-              Chat · {dossier.displayName}
-            </Text>
-            <Pressable onPress={() => setOpenJS(false)} hitSlop={10} style={styles.headBtn}>
-              <Minus size={18} color={color.slate600} />
-            </Pressable>
-            <Pressable onPress={() => setOpenJS(false)} hitSlop={10} style={styles.headBtn}>
-              <X size={18} color={color.slate600} />
-            </Pressable>
-          </View>
+          <GestureDetector gesture={movePan}>
+            <Animated.View style={styles.panelHead}>
+              <GripHorizontal size={16} color={color.slate600} />
+              <MessageCircle size={16} color={color.leafText} />
+              <Text style={styles.panelTitle} numberOfLines={1}>
+                Chat · {dossier.displayName}
+              </Text>
+              <Pressable onPress={() => setOpenJS(false)} hitSlop={10} style={styles.headBtn}>
+                <Minus size={18} color={color.slate600} />
+              </Pressable>
+              <Pressable onPress={() => setOpenJS(false)} hitSlop={10} style={styles.headBtn}>
+                <X size={18} color={color.slate600} />
+              </Pressable>
+            </Animated.View>
+          </GestureDetector>
 
           <FlatList
             ref={listRef}
@@ -211,6 +264,7 @@ export function FloatingChatBot({ dossier, visible = true }: Props) {
             keyExtractor={(item) => item.id}
             style={styles.thread}
             contentContainerStyle={{ gap: 8, padding: 10 }}
+            keyboardShouldPersistTaps="handled"
             renderItem={({ item }) => {
               if (item.role === "proposals") {
                 return (
@@ -278,7 +332,10 @@ export function FloatingChatBot({ dossier, visible = true }: Props) {
       </Animated.View>
 
       <GestureDetector gesture={fabGesture}>
-        <Animated.View style={[styles.fab, fabStyle]}>
+        <Animated.View
+          style={[styles.fab, fabStyle]}
+          pointerEvents={open ? "none" : "auto"}
+        >
           <MessageCircle size={24} color={color.white} />
         </Animated.View>
       </GestureDetector>
@@ -308,8 +365,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     top: 0,
-    width: PANEL_W,
-    height: PANEL_H,
     zIndex: 60,
   },
   panel: {
