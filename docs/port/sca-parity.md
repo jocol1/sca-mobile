@@ -128,6 +128,12 @@ Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lư�
 | P5.5l | Nhóm thông minh theo câu chữ / `sca_directory_full` | `server/directoryRepo.ts`, `server/embedQuery.ts` | ⚠ | Không có view `sca_directory_full` (P4.2): đọc `sca_directory`. Nhóm smart có `ai_query` gọi `embedQuery` rồi `sca_match_contacts`. Không có model embedding thì khớp rỗng. Rule có cấu trúc vẫn lọc |
 | P5.5m | Ghi chú cá nhân cho `find_common` | `server/userNotes.ts` | ⚠ | Web đọc bảng `notes`. App đọc `sca_notes` (`owner_id`, `content`) |
 
+## T4.1 — Client HTTP
+
+| ID | Mục | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|
+| P6.1 | `scaFetch` gắn Bearer, parse `{error}` | `lib/sca/http.ts` | ☑ | 401 đăng xuất. 403 giữ chữ server. 503 rỗng → "AI chưa cấu hình". Kèm header `apikey` để gateway nhận request |
+
 ## A — Module /sca (160 hành động)
 
 ### S1 People list

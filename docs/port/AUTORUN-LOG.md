@@ -72,3 +72,10 @@ Route `/sai` thêm contacts CRUD, groups/:id + members, duplicates/ignore, relat
 - ☑ Happy shape: directory `{rows,total}`, notes `{notes:[]}`, contact `{id,source,source_ref}`, dashboard/groups/follow-ups/settings/integrations 200 với DB giả.
 - ⚠ Route AI (analyze, assistant, advisor, library summarize) chỉ có 401/validate hoặc fetch giả ở `app_test.ts`, chưa so JSON với web trên DB thật.
 - ☐ Route SAI chưa port (scan, chat, storage, avatar, bulk-delete) không có test.
+
+## T4.1 — 2026-12-04 14:45
+
+`lib/sca/http.ts`: `scaFetch(path)` gọi `${EXPO_PUBLIC_SUPABASE_URL}/functions/v1/sca-api/${path}`, gắn Bearer phiên và `apikey`. 401 thì đăng xuất. 403 giữ `profile_blocked`. 503 rỗng thì "AI chưa cấu hình". Lỗi có `status`.
+
+- ☑ Client HTTP. `npm test`: 316 pass (thêm `httpError.test.ts`). `npx tsc --noEmit` pass.
+- ☐ T4.2–T4.4, Phase 5–7 chưa làm.
