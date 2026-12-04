@@ -14,3 +14,17 @@ Chạy local (không `db push`): `db reset --version 20261204140000` + seed + `m
 - ☐ P4.17 — pgvector / `sca_embeddings` / `sca_match_contacts` để T3.3.
 
 `npx tsc --noEmit` pass. `npm test`: 315 pass, 0 fail. `npx expo lint`: 3 error và 6 warning ở file có sẵn (`app/source-google.tsx`, `components/ConvertToSmartSheet.tsx`, `components/DuplicateReviewSheet.tsx`, `sources.tsx`, `_layout.tsx`, `power-map.tsx`), không phải do T2.3b.
+
+## T3.1 — 2026-12-04 11:55
+
+Dựng `supabase/functions/sca-api` bằng Hono, basePath `/sca-api`. Middleware đọc Bearer, không có user thì 401 đúng câu `SCA_UNAUTH_JSON`. Tài khoản `profiles.disabled_at` thì 403 `profile_blocked`. `npm run sync:core` chép 70 file core (kèm fieldInput, fieldSuggestions, i18n, vendor, toolCatalog, geminiSearch; bỏ test) vào `supabase/functions/_shared/sca` và thêm đuôi `.ts`. Lớp `supabase/functions/_shared/ai.ts` đọc `ai_providers`, ghi `ai_usage`, không log key. Chưa có model chat → 503. HTTP 401 của nhà cung cấp → 502.
+
+Ruling: Hono nạp từ `esm.sh/hono@4.6.14` — `npm:hono` trần làm Deno test đi cài toàn bộ phụ thuộc Expo. Edge function khác trong repo cũng nạp thư viện qua esm.sh.
+
+- ☑ P5.1 — `functions serve` local, GET không Bearer trả đúng 401.
+- ⚠ P5.2 — không có `check_profile_access`, dùng `disabled_at`.
+- ☑ P5.3 — sync:core 70 file.
+- ⚠ P5.4 — AI chạy trên 3 provider của app, không có registry stage của web; Hono qua esm.sh.
+- ☐ P5.5 — route nghiệp vụ để T3.2. ☐ P4.17 vẫn để T3.3.
+
+Deno test `supabase/functions/sca-api/app_test.ts`: 8 pass, 0 fail (fetch giả). `npx tsc --noEmit` pass. `npm test`: 315 pass, 0 fail. `npx expo lint`: vẫn 3 error / 6 warning cũ, không thêm lỗi từ file mới.

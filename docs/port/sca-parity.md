@@ -94,6 +94,20 @@ Trên seed: trước `sca_dossiers` 6 (source 3, smart 3), `sca_threads` 2, `sca
 | P4.23 | `interaction` / `upcoming` giữ format web | migration T2.3 | ☑ | Hồ sơ smart giữ trong `fields`: `Ngày: dd/mm/yyyy` rồi `Loại: <kind>`. Hồ sơ Source không còn dossier nên lịch sử sang `sca_interactions`, việc sắp tới có ngày sang `sca_follow_ups` |
 | P4.24 | Bỏ `stage`; hội thoại cũ sang bảng legacy | migration T2.3b | ⚠ | Đã drop `stage`. `sca_threads` / `sca_messages` đổi tên `sca_legacy_threads` / `sca_legacy_messages` (seed: 2 thread, 3 message, đúng body), RLS owner-only, không còn trigger cũ, không copy sang `rooms`. App vẫn đọc tên bảng cũ tới T6.15 nên màn tin nhắn chưa mở hội thoại này. Cuộc hẹn Source khớp contact thì log `source_ref` (Mai) |
 
+## T3.1 — Khung edge function sca-api
+
+`supabase/functions/sca-api` (Hono 4, basePath `/sca-api`). `npm run sync:core` chép `lib/sca/core` + `types.ts` + `constants.ts` sang `supabase/functions/_shared/sca` và thêm đuôi `.ts`. Core còn import `fieldInput`, `fieldSuggestions`, `i18n`, `vendor` nên script chép luôn các file đó, kèm `vendor/toolCatalog.ts` và `vendor/geminiSearch.ts` (70 file, không chép `*.test.ts`). Không sửa tay thư mục sinh ra. Lớp AI: `supabase/functions/_shared/ai.ts`, đọc `ai_providers` / `app_settings.extract_provider`, giải mã bằng `AI_KEY_SECRET`, ghi `ai_usage`. Không có model chat → 503. Lỗi model (HTTP 401 của nhà cung cấp) → 502. Test Deno giả `fetch`, không hardcode key thật.
+
+Đã `npx supabase functions serve sca-api --no-verify-jwt` (local). `GET /functions/v1/sca-api/dossiers` không kèm Bearer trả 401 `{"error":"Phiên đăng nhập hết hạn. Đăng nhập lại rồi thử lại."}`.
+
+| ID | Mục | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|
+| P5.1 | Hono + auth 401 giống `SCA_UNAUTH_JSON` | `supabase/functions/sca-api/app.ts`, `auth.ts`, `index.ts` | ☑ | Đã gọi local serve. `verify_jwt` tắt để thân 401 là của app |
+| P5.2 | Tài khoản khóa | `supabase/functions/sca-api/auth.ts` | ⚠ | Web gọi `check_profile_access`. App không có RPC đó. Dùng `profiles.disabled_at`: có thì 403 `profile_blocked`, lỗi đọc thì 503 |
+| P5.3 | `npm run sync:core` | `scripts/syncScaCore.ts`, `supabase/functions/_shared/sca/**` | ☑ | 70 file. Import tương đối có đuôi `.ts`. `zod` thành `npm:zod@4.4.3` |
+| P5.4 | `runStage`, `dispatchChat`, `dispatchToolChat`, `dispatchVisionExtract`, `requireSmartContactChatStage` | `supabase/functions/_shared/ai.ts` | ⚠ | Hành vi stage/fallback/usage theo web nhưng provider là 3 dòng `ai_providers` (openai/gemini/anthropic), không có bảng `sca_ai_models`. Hono nạp từ `https://esm.sh/hono@4.6.14` vì `npm:hono` trần khiến Deno test cài cả cây phụ thuộc Expo. Không in key |
+| P5.5 | Route nghiệp vụ `/dossiers`, `/extract`, … | | ☐ | T3.2 |
+
 ## A — Module /sca (160 hành động)
 
 ### S1 People list
