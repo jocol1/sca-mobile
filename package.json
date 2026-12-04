@@ -31,7 +31,8 @@
     "react-native-svg": "15.16.0",
     "react-native-web": "^0.21.4",
     "react-native-worklets": "0.13.0",
-    "xlsx": "^0.18.5"
+    "xlsx": "^0.18.5",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
@@ -48,7 +49,7 @@
     "admin": "npm --prefix admin run dev",
     "auth:google": "node scripts/fix-google-auth.mjs",
     "config:push": "node scripts/safe-config-push.mjs",
-    "test": "npx tsx --test lib/person.test.ts lib/demo.test.ts lib/parse.test.ts lib/contactActions.test.ts lib/phone.test.ts lib/nav.test.ts lib/oauth.test.ts lib/smartMessages.test.ts lib/promoteCheck.test.ts lib/duplicates.test.ts lib/sourceHub.import.test.ts lib/mergeFields.test.ts lib/powerMap.test.ts lib/chatAi.test.ts lib/motiveNeeds.test.ts",
+    "test": "npx tsx --test lib/person.test.ts lib/demo.test.ts lib/parse.test.ts lib/contactActions.test.ts lib/phone.test.ts lib/nav.test.ts lib/oauth.test.ts lib/smartMessages.test.ts lib/promoteCheck.test.ts lib/duplicates.test.ts lib/sourceHub.import.test.ts lib/mergeFields.test.ts lib/powerMap.test.ts lib/chatAi.test.ts lib/motiveNeeds.test.ts lib/sca/core/**/*.test.ts",
     "lint": "expo lint"
   },
   "private": true

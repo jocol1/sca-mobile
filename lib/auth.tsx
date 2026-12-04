@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
+// Package exports hide this file; Metro still resolves the built module.
+// @ts-expect-error expo-auth-session/build/QueryParams is not in the exports map
 import * as QueryParams from "expo-auth-session/build/QueryParams";
 import * as WebBrowser from "expo-web-browser";
 import { mapOAuthError, OAUTH_REDIRECT } from "./oauth";

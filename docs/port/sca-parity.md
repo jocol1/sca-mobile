@@ -8,6 +8,19 @@ A1–A160: ☑ 0 · ⚠ 83 · ☐ 77. U1–U38: ☑ 0 · ⚠ 22 · ☐ 16. C: �
 
 Nguyên nhân lệch chung: app gọi Supabase trực tiếp, dossier một bảng có cột `stage`, counsel/library/strategy/quan hệ nhét vào `fields`, query key tự đặt, chữ trong `lib/strings.ts`, còn token xanh lá.
 
+## T1.1 — Core đã chép
+
+57 file + 50 test trong `lib/sca/core/` (kể cả `agent/`). Kèm `types.ts`, `constants.ts`, `fieldInput.ts`, `fieldSuggestions.ts`, `fieldSuggestionsEn.ts`, `assistantBridge.ts`, `i18n/core.ts`, `i18n/scaText.ts`, `i18n/scaModule.ts`. `npm test` chạy 50 test core. Chưa thay màn hình cũ (T1.2).
+
+| ID | Mục | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|
+| P1.1 | `features/sca/core/**` | `lib/sca/core/` | ☑ | 57 file nguồn + 50 test, logic giữ nguyên |
+| P1.2 | types, constants, fieldInput, fieldSuggestions, fieldSuggestionsEn, assistantBridge | `lib/sca/` | ⚠ | `assistantBridge` không gọi takeover chatbot của CRM; hàm đó để trống tới T6.14 |
+| P1.3 | `i18n/core.ts`, `i18n/scaText.ts` | `lib/sca/i18n/` | ⚠ | `scaText` chỉ đọc `scaModule` (section `sca`). Chưa có dictionary + `window` của `locales/i18n`. `storeScaLang` vẫn dùng `window` như web |
+| P1.4 | `locales/sections/scaModule.ts` | `lib/sca/i18n/scaModule.ts` | ☑ | Chép nguyên |
+| P1.5 | Import `@/features/sca` | alias `@/*` trong `tsconfig.json` | ☑ | Core dùng import tương đối. Alias `@/*` trỏ về gốc app |
+| P1.6 | Phụ thuộc smart-contact-ai / chat / lịch | `lib/sca/vendor/` | ⚠ | Chép phần thuần để test chạy: `scaStages`, `toolCatalog`, kiểu agent/tool, `dossierIdsOf`, parser Gemini, `getDmPeerUserId`. Bỏ gọi mạng Gemini, type lịch CRM, Room đầy đủ của chat CRM |
+
 ## A — Module /sca (160 hành động)
 
 ### S1 People list

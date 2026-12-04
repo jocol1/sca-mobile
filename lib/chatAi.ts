@@ -22,7 +22,7 @@ export function summarizeDossier(d: ScaDossier): string {
       const v = fieldValue(d, k);
       return v ? `- ${k}: ${v}` : null;
     })
-    .filter(Boolean);
+    .filter((line): line is string => line != null);
   if (basics.length) lines.push("Hồ sơ:", ...basics);
   for (const key of TAB_KEYS.counsel) {
     const v = fieldValue(d, key);

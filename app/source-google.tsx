@@ -87,7 +87,7 @@ export default function SourceGoogleScreen() {
             clientId: GOOGLE_OAUTH_CLIENT_ID,
             code,
             redirectUri: GOOGLE_CONTACTS_REDIRECT,
-            extraParams: { code_verifier: request.codeVerifier },
+            extraParams: { code_verifier: request.codeVerifier ?? "" },
           },
           discovery,
         );

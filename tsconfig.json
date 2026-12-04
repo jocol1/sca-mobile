@@ -1,13 +1,18 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
+    "strict": true,
+    "paths": {
+      "@/*": ["./*"]
+    }
   },
   "include": [
     "**/*.ts",
     "**/*.tsx"
   ],
   "exclude": [
-    "lib/**/*.test.ts"
+    "lib/**/*.test.ts",
+    "admin",
+    "supabase/functions"
   ]
 }

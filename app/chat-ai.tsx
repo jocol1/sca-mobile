@@ -239,7 +239,7 @@ export default function ChatAiScreen() {
               <ActivityIndicator color={color.leaf} />
               <Text style={styles.pendingText}>Đang nghĩ…</Text>
             </View>
-          ) : null
+          ) : undefined
         }
       />
 
