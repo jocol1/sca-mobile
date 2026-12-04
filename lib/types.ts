@@ -1,3 +1,5 @@
+import type { ScaDossier as CoreDossier, ScaSavedField as CoreSavedField } from "./sca/types";
+
 export const SCA_FIELD_KEYS = [
   "alias",
   "full_name",
@@ -132,3 +134,12 @@ export type ScaListFilter = (typeof SCA_LIST_FILTERS)[number];
 export const SCA_SOURCE_MAX = 8000;
 export const SCA_VALUE_MAX = 500;
 export const SCA_FIELD_MAX = 80;
+
+/** App dossiers still carry `stage` and extra field keys. Core functions take the web dossier shape. */
+export function asCoreDossier(row: ScaDossier): CoreDossier {
+  return row as unknown as CoreDossier;
+}
+
+export function asCoreFields(fields: ScaSavedField[]): CoreSavedField[] {
+  return fields as unknown as CoreSavedField[];
+}

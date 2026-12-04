@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from "react-native";
-import type { ScaAdvisorId } from "./advisors";
+import type { ScaAdvisorId } from "./sca/core/advisors";
 
 /** Ảnh chân dung Quân sư (copy từ CRM /images/sca/advisors). */
 export const ADVISOR_IMAGES: Record<ScaAdvisorId, ImageSourcePropType> = {

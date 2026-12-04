@@ -10,13 +10,19 @@ import {
   View,
 } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { askChatAi, saveDossier } from "../lib/api";
-import { ANALYSIS_SCOPE_TABS } from "../lib/advisorAnalyze";
+import { askChatAi, saveDossier, writeFields } from "../lib/api";
 import { summarizeDossier } from "../lib/chatAi";
-import { mergeDraftIntoFields } from "../lib/mergeFields";
 import { fieldLabel, t } from "../lib/strings";
 import { color } from "../lib/theme";
 import type { ScaDossier, ScaDraftField, ScaSavedField } from "../lib/types";
+
+const ANALYSIS_SCOPE_TABS = [
+  { id: "personality", label: "Tâm lý & hành vi" },
+  { id: "motive", label: "Động cơ & lợi ích" },
+  { id: "relations", label: "Mạng lưới quan hệ" },
+  { id: "strategy", label: "Chiến lược quan hệ" },
+  { id: "counsel", label: "AI Quân sư" },
+] as const;
 
 type Props = {
   open: boolean;
@@ -78,7 +84,7 @@ export function AnalysisScopeSheet({ open, dossier, onClose, onOpenCounsel }: Pr
 
   const save = useMutation({
     mutationFn: async (kept: ScaSavedField[]) => {
-      const merged = mergeDraftIntoFields(dossier.fields, kept);
+      const merged = writeFields(dossier.fields, kept);
       return saveDossier({
         id: dossier.id,
         sourceText: [dossier.sourceText, extra.trim()].filter(Boolean).join("\n\n").slice(0, 8000),

@@ -9,11 +9,11 @@ import { DirectoryAddMenu } from "./DirectoryAddMenu";
 import { useAuth } from "../lib/auth";
 import { listDossiers, setFavorite, setPinned } from "../lib/api";
 import { shareDossierText } from "../lib/contactActions";
-import { dossierHeadline, dossierMatchesListFilter, dossierMatchesQuery, sortDossiers } from "../lib/person";
+import { dossierHeadline, dossierMatchesListFilter, dossierMatchesQuery, sortDossiers } from "../lib/sca/core/person";
 import { remindersOn, setRemindersOn, syncReminders } from "../lib/reminders";
 import { fieldLabel, t } from "../lib/strings";
 import { color, space } from "../lib/theme";
-import { SCA_LIST_FILTERS, type ScaDossier, type ScaListFilter } from "../lib/types";
+import { asCoreDossier, SCA_LIST_FILTERS, type ScaDossier, type ScaListFilter } from "../lib/types";
 
 const FILTER_LABEL: Record<ScaListFilter, string> = {
   all: t.filterAll,
@@ -41,7 +41,10 @@ export function PeopleList() {
   });
   const visible = useMemo(() => {
     const rows = list.data ?? [];
-    return sortDossiers(rows.filter((row) => dossierMatchesQuery(row, query) && dossierMatchesListFilter(row, filter)));
+    const matched = rows.filter(
+      (row) => dossierMatchesQuery(asCoreDossier(row), query) && dossierMatchesListFilter(asCoreDossier(row), filter),
+    );
+    return sortDossiers(matched.map(asCoreDossier)) as ScaDossier[];
   }, [filter, list.data, query]);
   const empty = !list.isLoading && (list.data?.length ?? 0) === 0;
 
@@ -148,7 +151,7 @@ export function PeopleList() {
         />
       </ActionSheet>
 
-      <ActionSheet visible={Boolean(menu)} title={menu ? dossierHeadline(menu) : t.savedContacts} onClose={() => setMenu(null)}>
+      <ActionSheet visible={Boolean(menu)} title={menu ? dossierHeadline(asCoreDossier(menu)) : t.savedContacts} onClose={() => setMenu(null)}>
         <ActionItem
           label={t.openContact}
           onPress={() => {

@@ -23,17 +23,10 @@ import {
   sendMessage,
 } from "../../lib/api";
 import { useScaLayout } from "../../lib/layout";
-import { initialsOf } from "../../lib/person";
-import {
-  filterByQuery,
-  peersWithoutThread,
-  smartDmThreads,
-  smartPeersOf,
-  type SmartDmPeer,
-} from "../../lib/smartMessages";
+import { dossierHeadline, initialsOf } from "../../lib/sca/core/person";
 import { t } from "../../lib/strings";
 import { color } from "../../lib/theme";
-import type { ScaMessageDirection, ScaThread } from "../../lib/types";
+import { asCoreDossier, type ScaDossier, type ScaMessageDirection, type ScaThread } from "../../lib/types";
 
 /** Zalo messenger look — chỉ màn Tin nhắn. */
 const zalo = {
@@ -62,6 +55,20 @@ function toneOf(name: string) {
 
 function threadName(row: ScaThread) {
   return row.dossierName || row.title || "Hội thoại";
+}
+
+type SmartDmPeer = { dossierId: string; name: string };
+
+function smartPeersOf(dossiers: ScaDossier[]): SmartDmPeer[] {
+  return dossiers
+    .filter((row) => row.stage !== "source" && !row.archivedAt)
+    .map((row) => ({ dossierId: row.id, name: dossierHeadline(asCoreDossier(row)) || row.displayName || "—" }));
+}
+
+function matchesQuery(name: string, preview: string, query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return `${name} ${preview}`.toLowerCase().includes(q);
 }
 
 function formatListTime(iso: string | null | undefined) {
@@ -119,11 +126,20 @@ export default function MessagesScreen() {
 
   const peers = useMemo(() => smartPeersOf(people.data ?? []), [people.data]);
   const smartIds = useMemo(() => new Set(peers.map((p) => p.dossierId)), [peers]);
-  const rooms = useMemo(() => smartDmThreads(threads.data ?? [], smartIds), [threads.data, smartIds]);
-  const fresh = useMemo(() => peersWithoutThread(peers, rooms), [peers, rooms]);
+  const rooms = useMemo(
+    () => (threads.data ?? []).filter((row) => Boolean(row.dossierId && smartIds.has(row.dossierId))),
+    [threads.data, smartIds],
+  );
+  const fresh = useMemo(() => {
+    const chatting = new Set(rooms.map((row) => row.dossierId).filter((id): id is string => Boolean(id)));
+    return peers.filter((peer) => !chatting.has(peer.dossierId));
+  }, [peers, rooms]);
 
-  const listedRooms = useMemo(() => filterByQuery(rooms, query, threadName), [rooms, query]);
-  const listedFresh = useMemo(() => filterByQuery(fresh, query, (p) => p.name), [fresh, query]);
+  const listedRooms = useMemo(
+    () => rooms.filter((row) => matchesQuery(threadName(row), row.preview || "", query)),
+    [rooms, query],
+  );
+  const listedFresh = useMemo(() => fresh.filter((peer) => matchesQuery(peer.name, "", query)), [fresh, query]);
 
   const activeThread = useMemo(
     () => rooms.find((row) => row.id === activeId) ?? (threads.data ?? []).find((row) => row.id === activeId) ?? null,

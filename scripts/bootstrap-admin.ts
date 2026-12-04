@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { seedAn, seedBinh } from "../lib/demoSeed";
+import { seedAn, seedBinh } from "./seedDossiers";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
 const service = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";

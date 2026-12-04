@@ -20,10 +20,10 @@ import { DirectoryAddMenu } from "../../components/DirectoryAddMenu";
 import { DuplicateReviewSheet } from "../../components/DuplicateReviewSheet";
 import { listDossiers, setDossierStage } from "../../lib/api";
 import { useScaLayout } from "../../lib/layout";
-import { dossierHeadline, dossierMatchesQuery } from "../../lib/person";
+import { dossierHeadline, dossierMatchesQuery } from "../../lib/sca/core/person";
 import { t } from "../../lib/strings";
 import { color, space } from "../../lib/theme";
-import type { ScaDossier } from "../../lib/types";
+import { asCoreDossier, type ScaDossier } from "../../lib/types";
 
 type Workspace = "all" | "smart";
 type PromoteResult = { id: string; ok: boolean; error?: string };
@@ -52,7 +52,7 @@ export default function SourcesScreen() {
   const base = workspace === "smart" ? smartRows : sourceRows;
 
   const visible = useMemo(
-    () => base.filter((row) => dossierMatchesQuery(row, query)),
+    () => base.filter((row) => dossierMatchesQuery(asCoreDossier(row), query)),
     [base, query],
   );
 
@@ -262,7 +262,7 @@ export default function SourcesScreen() {
 
       <ActionSheet
         visible={Boolean(menu)}
-        title={menu ? dossierHeadline(menu) : t.directoryTitle}
+        title={menu ? dossierHeadline(asCoreDossier(menu)) : t.directoryTitle}
         onClose={() => setMenu(null)}
       >
         <ActionItem

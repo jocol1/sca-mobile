@@ -16,11 +16,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ConvertToSmartSheet } from "../../components/ConvertToSmartSheet";
 import { ScreenHeader } from "../../components/ScreenHeader";
 import { useAuth } from "../../lib/auth";
-import { getDossier, listDossiers, saveDossier, setDossierStage } from "../../lib/api";
-import { dossierHeadline, dossierMeta, fieldsFromValues, initialsOf } from "../../lib/person";
+import { fieldsFromValues, getDossier, listDossiers, saveDossier, setDossierStage } from "../../lib/api";
+import { dossierHeadline, dossierMeta, initialsOf } from "../../lib/sca/core/person";
 import { fieldLabel, t } from "../../lib/strings";
 import { color } from "../../lib/theme";
-import { SCA_CARD_KEYS, type ScaDossier, type ScaSavedField } from "../../lib/types";
+import { asCoreDossier, SCA_CARD_KEYS, type ScaDossier, type ScaSavedField } from "../../lib/types";
 
 type DetailTab = "info" | "relations" | "history" | "notes";
 
@@ -106,8 +106,8 @@ export default function SourceContactScreen() {
     });
   }, [seedKey, dossier]);
 
-  const headline = dossier ? dossierHeadline(dossier) : "";
-  const meta = dossier ? dossierMeta(dossier) : null;
+  const headline = dossier ? dossierHeadline(asCoreDossier(dossier)) : "";
+  const meta = dossier ? dossierMeta(asCoreDossier(dossier)) : null;
 
   async function persist(nextFields: ScaSavedField[]) {
     if (!dossier) throw new Error("Thiếu liên hệ.");

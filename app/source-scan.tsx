@@ -7,7 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { useAuth } from "../lib/auth";
 import { extractFromImage, saveSourceFromFields } from "../lib/sourceHub";
-import { hasRequiredIdentity } from "../lib/person";
+import { hasRequiredIdentity } from "../lib/api";
 import { fieldLabel, t } from "../lib/strings";
 import { color } from "../lib/theme";
 import type { ScaDraftField, ScaSavedField } from "../lib/types";

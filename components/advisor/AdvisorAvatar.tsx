@@ -1,6 +1,6 @@
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { ADVISOR_IMAGES } from "../../lib/advisorImages";
-import type { ScaAdvisor } from "../../lib/advisors";
+import type { ScaAdvisor } from "../../lib/sca/core/advisors";
 
 const SIZE = { sm: 36, md: 44, lg: 72, xl: 112 } as const;
 

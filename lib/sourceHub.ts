@@ -7,7 +7,7 @@ import {
   type CsvPreview,
   type ImportFieldKey,
 } from "./csvImport";
-import { fieldsFromValues, hasRequiredIdentity } from "./person";
+import { fieldsFromValues, hasRequiredIdentity } from "./api";
 import type { ScaDossier, ScaDraftField, ScaSavedField } from "./types";
 
 export { IMPORT_FIELD_LABELS, parseCsvPreview };

@@ -1,6 +1,9 @@
 import { supabase } from "./supabase";
-import { dossierHeadline, hasRequiredIdentity } from "./person";
-import type {
+import { editFieldAt } from "./sca/core/inlineEdit";
+import { dossierHeadline } from "./sca/core/person";
+import { hasRequiredIdentity as coreHasRequiredIdentity } from "./sca/fieldInput";
+import type { ScaFieldKey } from "./sca/types";
+import { asCoreDossier, asCoreFields, type
   ScaDashboardStats,
   ScaDossier,
   ScaDraftField,
@@ -112,13 +115,13 @@ export async function saveDossier(input: {
 }): Promise<ScaDossier> {
   if (!hasRequiredIdentity(input.fields)) throw new Error("Cần bí danh hoặc tên rồi mới lưu.");
   const userId = await ownerId();
-  const displayName = dossierHeadline({
+  const displayName = dossierHeadline(asCoreDossier({
     id: input.id ?? "",
     displayName: "",
     sourceText: input.sourceText,
     fields: input.fields,
     createdAt: "",
-  });
+  }));
   const payload = {
     owner_id: userId,
     display_name: displayName || "Hồ sơ",
@@ -291,7 +294,29 @@ export async function getDashboardStats(): Promise<ScaDashboardStats> {
   };
 }
 
-export { mergeDraftIntoFields } from "./mergeFields";
+export function hasRequiredIdentity(fields: ScaSavedField[]): boolean {
+  return coreHasRequiredIdentity(asCoreFields(fields));
+}
+
+/** Replace or append each key via the web inline editor (`editFieldAt`). */
+export function writeFields<T extends { key: string; value: string }>(existing: ScaSavedField[], updates: readonly T[]): ScaSavedField[] {
+  let next = asCoreFields(existing);
+  for (const field of updates) {
+    const index = next.findIndex((row) => row.key === field.key);
+    if (index < 0 && !field.value.trim()) continue;
+    next = editFieldAt(next, { key: field.key as ScaFieldKey, index: index >= 0 ? index : null }, field.value);
+  }
+  return next as unknown as ScaSavedField[];
+}
+
+export function fieldsFromValues(values: Partial<Record<string, string>>): ScaSavedField[] {
+  return writeFields(
+    [],
+    Object.entries(values)
+      .filter((entry): entry is [string, string] => Boolean(entry[1]?.trim()))
+      .map(([key, value]) => ({ key, value })),
+  );
+}
 
 export async function listMeetings(opts?: {
   filter?: "all" | "upcoming" | "past";

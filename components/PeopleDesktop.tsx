@@ -5,10 +5,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Phone, Pin, Search, Sparkles, Star, UserPlus, X } from "lucide-react-native";
 import { useAuth } from "../lib/auth";
 import { listDossiers, setFavorite } from "../lib/api";
-import { dossierHeadline, dossierMatchesListFilter, dossierMatchesQuery, dossierMeta, initialsOf, sortDossiers } from "../lib/person";
+import { dossierHeadline, dossierMatchesListFilter, dossierMatchesQuery, dossierMeta, initialsOf, sortDossiers } from "../lib/sca/core/person";
 import { t } from "../lib/strings";
 import { color, desktopAvatarTones } from "../lib/theme";
-import { SCA_LIST_FILTERS, type ScaDossier, type ScaListFilter } from "../lib/types";
+import { asCoreDossier, SCA_LIST_FILTERS, type ScaDossier, type ScaListFilter } from "../lib/types";
 
 const FILTER_LABEL: Record<ScaListFilter, string> = {
   all: t.filterAll,
@@ -29,7 +29,10 @@ export function PeopleDesktop() {
   });
   const visible = useMemo(() => {
     const rows = list.data ?? [];
-    return sortDossiers(rows.filter((row) => dossierMatchesQuery(row, query) && dossierMatchesListFilter(row, filter)));
+    const matched = rows.filter(
+      (row) => dossierMatchesQuery(asCoreDossier(row), query) && dossierMatchesListFilter(asCoreDossier(row), filter),
+    );
+    return sortDossiers(matched.map(asCoreDossier)) as ScaDossier[];
   }, [filter, list.data, query]);
 
   return (
@@ -118,8 +121,8 @@ function DesktopRow({
   onOpen: () => void;
   onStar: () => void;
 }) {
-  const meta = dossierMeta(dossier);
-  const headline = dossierHeadline(dossier);
+  const meta = dossierMeta(asCoreDossier(dossier));
+  const headline = dossierHeadline(asCoreDossier(dossier));
   const tone = desktopAvatarTones[index % desktopAvatarTones.length];
   const on = dossier.isFavorite === true;
   return (

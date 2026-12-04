@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Landmark, Target, UserRound } from "lucide-react-native";
 import {
+  figuresForRole,
   PORTRAIT_ROLES,
-  PORTRAIT_TRAITS,
   readPortrait,
+  roleLabel,
   writePortrait,
+  type PortraitRoleId,
   type ScaPortrait,
-} from "../lib/portrait";
+} from "../lib/sca/core/portrait";
 import { color } from "../lib/theme";
 
 export function PortraitStrip({
@@ -31,12 +33,12 @@ export function PortraitStrip({
   return (
     <>
       <Pressable onPress={openEditor} style={styles.strip} disabled={saving}>
-        {portrait.role ? (
+        {portrait.role || portrait.trait || portrait.figure ? (
           <View style={styles.chips}>
             <View style={[styles.chip, { backgroundColor: "#dbeafe" }]}>
               <Landmark size={12} color="#1e40af" />
               <Text style={[styles.chipText, { color: "#1e40af" }]} numberOfLines={1}>
-                {portrait.role}
+                {roleLabel(portrait) || "Chân dung"}
               </Text>
             </View>
             {portrait.figure ? (
@@ -67,42 +69,42 @@ export function PortraitStrip({
             <Text style={styles.title}>Chân dung hồ sơ</Text>
             <Text style={styles.label}>Vai trò</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-              {PORTRAIT_ROLES.map((role) => {
+              {(Object.keys(PORTRAIT_ROLES) as PortraitRoleId[]).map((role) => {
                 const on = draft.role === role;
                 return (
                   <Pressable
                     key={role}
-                    onPress={() => setDraft((d) => ({ ...d, role, source: "manual" }))}
+                    onPress={() => setDraft((d) => ({ ...d, role, figure: "", source: "self" }))}
                     style={[styles.pick, on && styles.pickOn]}
                   >
-                    <Text style={[styles.pickText, on && styles.pickTextOn]}>{role}</Text>
+                    <Text style={[styles.pickText, on && styles.pickTextOn]}>{PORTRAIT_ROLES[role].label}</Text>
                   </Pressable>
                 );
               })}
             </ScrollView>
             <Text style={styles.label}>Hình tượng</Text>
-            <TextInput
-              value={draft.figure ?? ""}
-              onChangeText={(figure) => setDraft((d) => ({ ...d, figure, source: "manual" }))}
-              placeholder="VD: Người giữ cửa…"
-              placeholderTextColor={color.faint}
-              style={styles.input}
-            />
-            <Text style={styles.label}>Đặc điểm</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-              {PORTRAIT_TRAITS.map((trait) => {
-                const on = draft.trait === trait;
+              {figuresForRole(draft.role).map((figure) => {
+                const on = draft.figure === figure.id;
                 return (
                   <Pressable
-                    key={trait}
-                    onPress={() => setDraft((d) => ({ ...d, trait, source: "manual" }))}
+                    key={figure.id}
+                    onPress={() => setDraft((d) => ({ ...d, figure: figure.id, source: "self" }))}
                     style={[styles.pick, on && styles.pickOn]}
                   >
-                    <Text style={[styles.pickText, on && styles.pickTextOn]}>{trait}</Text>
+                    <Text style={[styles.pickText, on && styles.pickTextOn]}>{figure.name}</Text>
                   </Pressable>
                 );
               })}
             </ScrollView>
+            <Text style={styles.label}>Đặc điểm</Text>
+            <TextInput
+              value={draft.trait}
+              onChangeText={(trait) => setDraft((d) => ({ ...d, trait, source: "self" }))}
+              placeholder="Ngắn, cụ thể"
+              placeholderTextColor={color.faint}
+              style={styles.input}
+            />
             <Pressable
               style={styles.save}
               onPress={() => {

@@ -21,7 +21,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GripHorizontal, MessageCircle, Minus, Send, X } from "lucide-react-native";
-import { askChatAi, extractFields, saveDossier } from "../lib/api";
+import { askChatAi, extractFields, saveDossier, writeFields } from "../lib/api";
 import {
   buildCounselAnswer,
   draftsToProposals,
@@ -29,7 +29,6 @@ import {
   summarizeDossier,
   type ChatProposal,
 } from "../lib/chatAi";
-import { mergeDraftIntoFields } from "../lib/mergeFields";
 import { fieldLabel } from "../lib/strings";
 import { color } from "../lib/theme";
 import { SCA_SOURCE_MAX, type ScaDossier } from "../lib/types";
@@ -129,7 +128,7 @@ export function FloatingChatBot({ dossier, visible = true }: Props) {
 
   const apply = useMutation({
     mutationFn: async (proposal: ChatProposal) => {
-      const merged = mergeDraftIntoFields(dossier.fields, [proposal.field]);
+      const merged = writeFields(dossier.fields, [proposal.field]);
       return saveDossier({
         id: dossier.id,
         sourceText: dossier.sourceText.slice(0, SCA_SOURCE_MAX),

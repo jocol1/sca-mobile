@@ -11,18 +11,13 @@ import {
 } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Calendar, Check, ClipboardList, Plus, Sparkles, Target, Trash2 } from "lucide-react-native";
-import { saveDossier } from "../../lib/api";
-import { mergeDraftIntoFields } from "../../lib/mergeFields";
+import { saveDossier, writeFields } from "../../lib/api";
 import { fieldLabel, t } from "../../lib/strings";
 import { fieldValue } from "../../lib/tabFields";
 import { color } from "../../lib/theme";
 import type { ScaDossier } from "../../lib/types";
 import {
-  ACTION_STATUS_LABEL,
-  GOAL_LABEL,
   SCA_RELATION_GOALS,
-  STATUS_LABEL,
-  cycleStatus,
   newActionId,
   readStrategyPlan,
   suggestActionsFromFields,
@@ -30,11 +25,40 @@ import {
   type ScaActionKind,
   type ScaActionStatus,
   type ScaRelationGoal,
+  type ScaRelationStatus,
   type ScaStrategyPlan,
-} from "../../lib/strategyPlan";
+} from "../../lib/sca/core/strategyPlan";
 import { TabTitle } from "./FieldBlock";
 
 const GOALS = SCA_RELATION_GOALS.filter((g) => g !== "other");
+
+const GOAL_LABEL: Record<ScaRelationGoal, string> = {
+  acquaint: "Làm quen",
+  maintain: "Duy trì",
+  business: "Kinh doanh",
+  partner: "Đối tác",
+  learn: "Học hỏi",
+  other: "Khác",
+};
+
+const STATUS_LABEL: Record<ScaRelationStatus, string> = {
+  new: "Mới biết",
+  met: "Đã gặp",
+  cooperating: "Đang hợp tác",
+  close: "Thân thiết",
+};
+
+const ACTION_STATUS_LABEL: Record<ScaActionStatus, string> = {
+  todo: "Chưa làm",
+  doing: "Đang làm",
+  done: "Xong",
+};
+
+function cycleStatus(status: ScaActionStatus): ScaActionStatus {
+  if (status === "todo") return "doing";
+  if (status === "doing") return "done";
+  return "todo";
+}
 
 export function StrategyPane({ dossier }: { dossier: ScaDossier }) {
   const client = useQueryClient();
@@ -58,7 +82,7 @@ export function StrategyPane({ dossier }: { dossier: ScaDossier }) {
   const save = useMutation({
     mutationFn: async (next: ScaStrategyPlan) => {
       const json = writeStrategyPlan({ ...next, customGoal: customGoal.trim() });
-      const merged = mergeDraftIntoFields(dossier.fields, [
+      const merged = writeFields(dossier.fields, [
         { key: "strategy", value: json, kind: "hypothesis", excerpt: "strategy_plan" },
       ]);
       return saveDossier({

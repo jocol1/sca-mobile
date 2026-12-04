@@ -1,4 +1,4 @@
-import type { ScaSavedField } from "./types";
+import type { ScaSavedField } from "../lib/types";
 
 function field(key: string, value: string): ScaSavedField {
   return { key, value, kind: "fact", excerpt: value };

@@ -9,17 +9,49 @@ import {
   View,
 } from "react-native";
 import { Check } from "lucide-react-native";
-import {
-  isBlockingIssue,
-  issuesForDossier,
-  PROMOTE_ISSUE_LABEL,
-  promoteByDefault,
-  type ScaPromoteIssue,
-} from "../lib/promoteCheck";
-import { dossierHeadline, dossierMeta } from "../lib/person";
+import { findSmartDuplicatePairs } from "../lib/sca/core/duplicates";
+import { dossierHeadline, dossierMeta } from "../lib/sca/core/person";
+import { isBlockingIssue, promoteByDefault, promoteIssues, type ScaPromoteIssue } from "../lib/sca/core/promoteCheck";
+import { scoreDirectoryQuality } from "../lib/sca/core/quality";
 import { t } from "../lib/strings";
 import { color } from "../lib/theme";
-import type { ScaDossier } from "../lib/types";
+import { asCoreDossier, type ScaDossier } from "../lib/types";
+
+const PROMOTE_ISSUE_LABEL: Record<ScaPromoteIssue, string> = {
+  already_smart: "Đã là Smart Contact",
+  dup: "Nghi trùng (SĐT/email)",
+  missing_name: "Thiếu tên",
+  missing_contact: "Thiếu SĐT hoặc email",
+  bad_format: "SĐT/email sai định dạng",
+  same_name_smart: "Trùng tên với Smart khác",
+};
+
+function issuesForDossier(row: ScaDossier, all: ScaDossier[]): ScaPromoteIssue[] {
+  const core = asCoreDossier(row);
+  const meta = dossierMeta(core);
+  const email = row.fields.find((field) => field.key === "email")?.value ?? "";
+  const quality = scoreDirectoryQuality({
+    full_name: row.displayName,
+    nickname: meta.alias,
+    phone: meta.phone,
+    email,
+    company: meta.company,
+    job_title: meta.title,
+  });
+  const pairs = findSmartDuplicatePairs(all.map(asCoreDossier));
+  const name = dossierHeadline(core).trim().toLowerCase();
+  return promoteIssues({
+    quality,
+    alreadySmart: row.stage === "smart",
+    suspectedDup: pairs.some((pair) => pair.a.id === row.id || pair.b.id === row.id),
+    sameNameSmart: all.some(
+      (other) =>
+        other.id !== row.id &&
+        other.stage === "smart" &&
+        dossierHeadline(asCoreDossier(other)).trim().toLowerCase() === name,
+    ),
+  });
+}
 
 type Result = { id: string; ok: boolean; error?: string };
 
@@ -117,7 +149,7 @@ export function ConvertToSmartSheet({
                 return (
                   <View key={result.id} style={styles.row}>
                     <Text style={styles.rowName} numberOfLines={1}>
-                      {row ? dossierHeadline(row) : result.id}
+                      {row ? dossierHeadline(asCoreDossier(row)) : result.id}
                     </Text>
                     <Text style={result.ok ? styles.ok : styles.bad}>
                       {result.ok ? "Đã chuyển" : result.error || "Lỗi"}
@@ -130,14 +162,14 @@ export function ConvertToSmartSheet({
                 <Text style={styles.hint}>Chọn contact Source cần chuyển. Bước sau sẽ kiểm tra trùng / thiếu dữ liệu.</Text>
                 <Text style={styles.count}>Đã chọn {selectedRows.length}</Text>
                 {rows.map((row) => {
-                  const meta = dossierMeta(row);
+                  const meta = dossierMeta(asCoreDossier(row));
                   const on = picked.has(row.id);
                   return (
                     <Pressable key={row.id} style={styles.row} onPress={() => toggle(row.id)}>
                       <Tick on={on} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text style={styles.rowName} numberOfLines={1}>
-                          {dossierHeadline(row)}
+                          {dossierHeadline(asCoreDossier(row))}
                         </Text>
                         <Text style={styles.rowMeta} numberOfLines={1}>
                           {[meta.title, meta.company].filter(Boolean).join(" · ") || "—"}
@@ -165,7 +197,7 @@ export function ConvertToSmartSheet({
                       <Tick on={on} disabled={blocked} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text style={styles.rowName} numberOfLines={1}>
-                          {dossierHeadline(row)}
+                          {dossierHeadline(asCoreDossier(row))}
                         </Text>
                         {issues.length === 0 ? (
                           <Text style={styles.ok}>Sẵn sàng chuyển</Text>

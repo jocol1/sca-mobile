@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { CheckCircle2 } from "lucide-react-native";
-import { SCA_ADVISORS, searchAdvisors, type ScaAdvisorId } from "../../lib/advisors";
+import { SCA_ADVISORS, searchAdvisors, type ScaAdvisorId } from "../../lib/sca/core/advisors";
 import { AdvisorAvatar } from "./AdvisorAvatar";
 
 type Props = {

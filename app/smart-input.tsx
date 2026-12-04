@@ -7,9 +7,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ScanLine } from "lucide-react-native";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { useAuth } from "../lib/auth";
-import { extractFields, getDossier, saveDossier, scanCardToDraft } from "../lib/api";
-import { mergeDraftIntoFields } from "../lib/mergeFields";
-import { hasRequiredIdentity, scanDraftToNote } from "../lib/person";
+import { extractFields, getDossier, hasRequiredIdentity, saveDossier, scanCardToDraft, writeFields } from "../lib/api";
+import { scanDraftToNote } from "../lib/sca/core/smartInput";
 import { fieldLabel, t } from "../lib/strings";
 import { color } from "../lib/theme";
 import { SCA_SOURCE_MAX, type ScaDraftField, type ScaSavedField } from "../lib/types";
@@ -38,7 +37,7 @@ export default function SmartInputScreen() {
   const save = useMutation({
     mutationFn: async (kept: ScaSavedField[]) => {
       if (targetId && existing.data) {
-        const merged = mergeDraftIntoFields(existing.data.fields, kept);
+        const merged = writeFields(existing.data.fields, kept);
         const sourceText = [existing.data.sourceText, note.trim()]
           .filter(Boolean)
           .join("\n\n")

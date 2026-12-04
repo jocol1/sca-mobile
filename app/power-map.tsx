@@ -15,7 +15,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { useAuth } from "../lib/auth";
 import { listDossiers } from "../lib/api";
-import { edgesForPerson, powerNodes } from "../lib/powerMap";
+import { matchKnownPerson } from "../lib/sca/core/person";
+import { allPowerNames, filledPowerSlotCount } from "../lib/sca/core/powerMap";
+import { asCoreDossier } from "../lib/types";
 import { fieldLabel, t } from "../lib/strings";
 import { color } from "../lib/theme";
 
@@ -26,10 +28,28 @@ export default function PowerMapScreen() {
   const { id: focusId } = useLocalSearchParams<{ id?: string }>();
   const list = useQuery({ queryKey: ["sca-people"], queryFn: () => listDossiers("smart") });
   const people = list.data ?? [];
-  const nodes = useMemo(() => powerNodes(people), [people]);
+  const nodes = useMemo(
+    () =>
+      [...people].sort(
+        (a, b) =>
+          filledPowerSlotCount(asCoreDossier(b).fields) - filledPowerSlotCount(asCoreDossier(a).fields) ||
+          a.displayName.localeCompare(b.displayName, "vi"),
+      ),
+    [people],
+  );
   const [centerId, setCenterId] = useState<string | null>(typeof focusId === "string" ? focusId : null);
   const center = people.find((p) => p.id === (centerId ?? focusId ?? nodes[0]?.id)) ?? null;
-  const edges = useMemo(() => (center ? edgesForPerson(center, people) : []), [center, people]);
+  const edges = useMemo(() => {
+    if (!center) return [];
+    const corePeople = people.map(asCoreDossier);
+    return allPowerNames(asCoreDossier(center).fields).map((slot) => {
+      const hit = matchKnownPerson(
+        corePeople.filter((person) => person.id !== center.id),
+        slot.name,
+      );
+      return { roleKey: slot.slot, name: slot.name, targetId: hit?.id ?? null };
+    });
+  }, [center, people]);
 
   const [size, setSize] = useState<Size>({ w: 360, h: 420 });
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -87,7 +107,7 @@ export default function PowerMapScreen() {
               return (
                 <Pressable key={n.id} style={[styles.chip, on && styles.chipOn]} onPress={() => setCenterId(n.id)}>
                   <Text style={[styles.chipText, on && styles.chipTextOn]} numberOfLines={1}>
-                    {n.name}
+                    {n.displayName}
                   </Text>
                 </Pressable>
               );

@@ -29,23 +29,21 @@ import {
   User,
   Users,
 } from "lucide-react-native";
-import { askChatAi, saveDossier } from "../../lib/api";
+import { askChatAi, saveDossier, writeFields } from "../../lib/api";
+import { advisorById, type ScaAdvisor, type ScaAdvisorId } from "../../lib/sca/core/advisors";
 import {
-  buildAdvisorAnalyzePrompt,
-  parseAdvisorAnalyzeJson,
-  type AdvisorStepAnswer,
-} from "../../lib/advisorAnalyze";
-import { advisorById, type ScaAdvisor, type ScaAdvisorId } from "../../lib/advisors";
-import {
-  newCounselHistoryId,
-  readCounselHistory,
-  writeCounselHistory,
-  type CounselHistoryEntry,
-} from "../../lib/counselHistory";
-import { mergeDraftIntoFields } from "../../lib/mergeFields";
+  advisorAfterUserMessage,
+  advisorPlanUserMessage,
+  advisorStepsUserMessage,
+  parseAdvisorAfter,
+  parseAdvisorPlan,
+  parseAdvisorSteps,
+  type ScaAdvisorPlanBody,
+  type ScaAdvisorStep,
+} from "../../lib/sca/core/advisorCounsel";
 import { fieldLabel, t } from "../../lib/strings";
 import { TAB_KEYS, fieldValue } from "../../lib/tabFields";
-import type { ScaDossier, ScaSavedField } from "../../lib/types";
+import { asCoreDossier, type ScaDossier, type ScaSavedField } from "../../lib/types";
 import { AdvisorAvatar } from "../advisor/AdvisorAvatar";
 import { AdvisorPickerSheet } from "../advisor/AdvisorPickerSheet";
 
@@ -68,6 +66,73 @@ const SEAL: Record<string, string> = {
   counsel_avoid: "TRÁNH",
   counsel_ask: "HỎI",
 };
+
+type AdvisorStepAnswer = { question: string; answer: string };
+
+type CounselHistoryEntry = {
+  id: string;
+  at: string;
+  advisor: string;
+  mode: "single" | "council";
+  situation: string;
+  move: string;
+  avoid: string;
+  ask: string;
+  steps?: AdvisorStepAnswer[];
+};
+
+const HISTORY_KEY = "counsel_plans";
+
+function readCounselHistory(fields: ScaSavedField[]): CounselHistoryEntry[] {
+  const raw = fields.find((field) => field.key === HISTORY_KEY)?.value?.trim() ?? "";
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is CounselHistoryEntry => Boolean(item && typeof item === "object" && (item as CounselHistoryEntry).id))
+      .slice(0, 40);
+  } catch {
+    return [];
+  }
+}
+
+function writeCounselHistory(entries: CounselHistoryEntry[]): { key: string; value: string } {
+  return { key: HISTORY_KEY, value: JSON.stringify(entries.slice(0, 40)) };
+}
+
+function newCounselHistoryId(): string {
+  return `h-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function uiSteps(advisor: ScaAdvisor, steps: ScaAdvisorStep[]): AdvisorStepAnswer[] {
+  return advisor.questions.map((question, index) => {
+    const step = steps[index];
+    const answer = [step?.insight, step?.found.filter(Boolean).join("; ")].filter(Boolean).join("\n");
+    return { question, answer };
+  });
+}
+
+function coreSteps(steps: AdvisorStepAnswer[]): ScaAdvisorStep[] {
+  return steps.map((step) => {
+    const answer = step.answer.trim();
+    return { found: answer ? [answer] : [], insight: answer, confidence: answer ? 70 : 0, sources: [] };
+  });
+}
+
+function fieldsFromPlan(plan: ScaAdvisorPlanBody, excerpt: string): ScaSavedField[] {
+  const row = (key: string, value: string): ScaSavedField | null => {
+    const text = value.trim();
+    if (!text) return null;
+    return { key, value: text, kind: "hypothesis", excerpt };
+  };
+  return [
+    row("counsel_situation", plan.summary),
+    row("counsel_move", plan.approach.join("\n")),
+    row("counsel_avoid", plan.avoid.join("\n")),
+    row("counsel_ask", plan.nextQuestions.join("\n")),
+  ].filter((field): field is ScaSavedField => field != null);
+}
 
 export function CounselPane({ dossier }: { dossier: ScaDossier }) {
   const client = useQueryClient();
@@ -99,27 +164,14 @@ export function CounselPane({ dossier }: { dossier: ScaDossier }) {
 
   const analyze = useMutation({
     mutationFn: async () => {
-      if (mode === "council") {
-        if (councilIds.length < 2) throw new Error("Hội đồng cần chọn ít nhất 2 quân sư.");
-        const names = councilIds.map((id) => advisorById(id)?.name).filter(Boolean).join(", ");
-        const prompt = [
-          `Bạn là hội đồng quân sư: ${names}.`,
-          "Trả JSON: {\"answers\":[\"...\",\"...\",\"...\",\"...\",\"...\"],\"counsel_situation\":\"...\",\"counsel_move\":\"...\",\"counsel_avoid\":\"...\",\"counsel_ask\":\"...\"}",
-          "answers: 5 câu theo ống kính hội đồng (tóm tắt đồng thuận).",
-          "",
-          "Hồ sơ:",
-          dossier.displayName,
-          ...TAB_KEYS.counsel.map((k) => `${k}: ${fieldValue(dossier, k) || "—"}`),
-          "",
-          "5 câu hỏi (theo quân sư chính):",
-          ...advisor.questions.map((q, i) => `${i + 1}. ${q}`),
-        ].join("\n");
-        const { answer } = await askChatAi({ question: prompt, dossierName: dossier.displayName });
-        return parseAdvisorAnalyzeJson(answer, advisor);
-      }
-      const prompt = buildAdvisorAnalyzePrompt(dossier, advisorId);
-      const { answer } = await askChatAi({ question: prompt, dossierName: dossier.displayName });
-      return parseAdvisorAnalyzeJson(answer, advisor);
+      if (mode === "council" && councilIds.length < 2) throw new Error("Hội đồng cần chọn ít nhất 2 quân sư.");
+      const { answer } = await askChatAi({
+        question: advisorStepsUserMessage(asCoreDossier(dossier), advisor),
+        dossierName: dossier.displayName,
+      });
+      const parsed = parseAdvisorSteps(answer);
+      if (!parsed) throw new Error("Không đọc được phân tích.");
+      return { steps: uiSteps(advisor, parsed), fields: [] as ScaSavedField[] };
     },
     onSuccess: (parsed) => {
       setError(null);
@@ -135,14 +187,13 @@ export function CounselPane({ dossier }: { dossier: ScaDossier }) {
   const writePlan = useMutation({
     mutationFn: async () => {
       if (!steps.length) throw new Error("Phân tích 5 bước trước đã.");
-      const prompt = [
-        `Viết bản kế (THẾ/NÊN/TRÁNH/HỎI) theo quân sư ${advisor.name}.`,
-        'JSON: {"counsel_situation":"...","counsel_move":"...","counsel_avoid":"...","counsel_ask":"..."}',
-        "Từ 5 bước:",
-        ...steps.map((s, i) => `${i + 1}. ${s.question}\n→ ${s.answer || "—"}`),
-      ].join("\n");
-      const { answer } = await askChatAi({ question: prompt, dossierName: dossier.displayName });
-      return parseAdvisorAnalyzeJson(answer, advisor).fields;
+      const { answer } = await askChatAi({
+        question: advisorPlanUserMessage(asCoreDossier(dossier), advisor, coreSteps(steps), []),
+        dossierName: dossier.displayName,
+      });
+      const plan = parseAdvisorPlan(answer);
+      if (!plan) throw new Error("Không đọc được bản kế.");
+      return fieldsFromPlan(plan, advisor.name);
     },
     onSuccess: (fields) => {
       setPlanFields(fields);
@@ -180,7 +231,7 @@ export function CounselPane({ dossier }: { dossier: ScaDossier }) {
       return saveDossier({
         id: dossier.id,
         sourceText: dossier.sourceText,
-        fields: mergeDraftIntoFields(dossier.fields, draft),
+        fields: writeFields(dossier.fields, draft),
         stage: dossier.stage ?? "smart",
       });
     },
@@ -199,7 +250,7 @@ export function CounselPane({ dossier }: { dossier: ScaDossier }) {
       return saveDossier({
         id: dossier.id,
         sourceText: dossier.sourceText,
-        fields: mergeDraftIntoFields(dossier.fields, [writeCounselHistory(next)]),
+        fields: writeFields(dossier.fields, [writeCounselHistory(next)]),
         stage: dossier.stage ?? "smart",
       });
     },
@@ -265,21 +316,23 @@ export function CounselPane({ dossier }: { dossier: ScaDossier }) {
   const after = useMutation({
     mutationFn: async () => {
       if (!afterNote.trim()) throw new Error("Nhập ghi chú sau buổi gặp.");
-      const prompt = [
-        `Cập nhật Quân sư sau buổi gặp. Quân sư: ${advisor.name}.`,
-        'JSON: {"counsel_situation":"...","counsel_move":"...","counsel_avoid":"...","counsel_ask":"..."}',
-        `Ghi chú buổi gặp:\n${afterNote.trim()}`,
-        `Hồ sơ: ${dossier.displayName}`,
-      ].join("\n");
-      const { answer } = await askChatAi({ question: prompt, dossierName: dossier.displayName });
-      return parseAdvisorAnalyzeJson(answer, advisor).fields;
+      const { answer } = await askChatAi({
+        question: advisorAfterUserMessage(asCoreDossier(dossier), advisor, afterNote.trim()),
+        dossierName: dossier.displayName,
+      });
+      const parsed = parseAdvisorAfter(answer);
+      if (!parsed) throw new Error("Không đọc được ghi chú sau gặp.");
+      return fieldsFromPlan(
+        { summary: parsed.summary, approach: parsed.next, talkPoints: [], avoid: [], nextQuestions: parsed.learned },
+        advisor.name,
+      );
     },
     onSuccess: async (fields) => {
       setPlanFields(fields);
       await saveDossier({
         id: dossier.id,
         sourceText: [dossier.sourceText, afterNote.trim()].filter(Boolean).join("\n\n"),
-        fields: mergeDraftIntoFields(dossier.fields, [
+        fields: writeFields(dossier.fields, [
           ...fields,
           { key: "counsel_advisor", value: advisor.name, kind: "hypothesis", excerpt: advisor.lens },
         ]),

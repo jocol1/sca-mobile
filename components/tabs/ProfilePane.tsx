@@ -4,11 +4,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Contact, Gem, StickyNote, ThumbsDown, ThumbsUp } from "lucide-react-native";
 import { ContactActions } from "../ContactActions";
 import { PortraitStrip } from "../PortraitStrip";
-import { saveDossier } from "../../lib/api";
+import { saveDossier, writeFields } from "../../lib/api";
 import { FACT_ICONS } from "../../lib/chrome";
 import { useScaLayout } from "../../lib/layout";
-import { mergeDraftIntoFields } from "../../lib/mergeFields";
-import { dossierHeadline, initialsOf } from "../../lib/person";
+import { dossierHeadline, initialsOf } from "../../lib/sca/core/person";
+import { asCoreDossier } from "../../lib/types";
 import { fieldLabel, t } from "../../lib/strings";
 import { fieldValue } from "../../lib/tabFields";
 import { color } from "../../lib/theme";
@@ -24,7 +24,7 @@ export function ProfilePane({ dossier }: { dossier: ScaDossier }) {
   const [sourceOpen, setSourceOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
-  const headline = dossierHeadline(dossier);
+  const headline = dossierHeadline(asCoreDossier(dossier));
   const strength = fieldValue(dossier, "strength");
   const risk = fieldValue(dossier, "risk");
   const note = fieldValue(dossier, "personal_note");
@@ -32,7 +32,7 @@ export function ProfilePane({ dossier }: { dossier: ScaDossier }) {
 
   const saveField = useMutation({
     mutationFn: async ({ key, value, kind = "fact" }: { key: string; value: string; kind?: ScaKind }) => {
-      const merged = mergeDraftIntoFields(dossier.fields, [
+      const merged = writeFields(dossier.fields, [
         { key, value: value.trim(), kind, excerpt: "profile_edit" },
       ]);
       return saveDossier({

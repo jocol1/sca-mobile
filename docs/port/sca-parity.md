@@ -21,6 +21,19 @@ Nguyên nhân lệch chung: app gọi Supabase trực tiếp, dossier một bả
 | P1.5 | Import `@/features/sca` | alias `@/*` trong `tsconfig.json` | ☑ | Core dùng import tương đối. Alias `@/*` trỏ về gốc app |
 | P1.6 | Phụ thuộc smart-contact-ai / chat / lịch | `lib/sca/vendor/` | ⚠ | Chép phần thuần để test chạy: `scaStages`, `toolCatalog`, kiểu agent/tool, `dossierIdsOf`, parser Gemini, `getDmPeerUserId`. Bỏ gọi mạng Gemini, type lịch CRM, Room đầy đủ của chat CRM |
 
+## T1.2 — App dùng core, đã xoá logic tự chế
+
+Đã xoá `lib/person.ts`, `powerMap.ts`, `strategyPlan.ts`, `motiveNeeds.ts`, `motive.ts`, `portrait.ts`, `advisors.ts`, `advisorAnalyze.ts`, `counselHistory.ts`, `smartMessages.ts`, `duplicates.ts`, `promoteCheck.ts`, `mergeFields.ts`, `demo.ts`, `demoSeed.ts` và test đi kèm. `lib/strings.ts` giữ tới T5.4. Không còn import tới các file đã xoá.
+
+| ID | Mục | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|
+| P2.1 | Danh sách, hồ sơ, động cơ, chiến lược, quân sư, chân dung | `lib/sca/core/*` | ☑ | Màn hình gọi core. Ghi field qua `editFieldAt` (`writeFields`) |
+| P2.2 | Trùng và promote | `lib/sca/core/duplicates.ts`, `promoteCheck.ts`, `quality.ts` | ☑ | Cặp trùng theo tên/SĐT của web. Nhãn cảnh báo nằm ở sheet |
+| P2.3 | Bản đồ quan hệ | `app/power-map.tsx` | ⚠ | Vẽ 8 slot bằng `allPowerNames`. Chưa phải canvas InlinePowerMap (T6.9) |
+| P2.4 | Tin nhắn | `app/(app)/messages.tsx` | ⚠ | Vẫn DM theo dossier. Core `smartMessages` là phòng CRM khớp số ĐT — để T6.15 |
+| P2.5 | Lịch sử quân sư | `components/tabs/CounselPane.tsx` | ⚠ | Prompt/parser là `advisorCounsel`. Bản đã lưu vẫn JSON field `counsel_plans` vì chưa có bảng `sca_advisor_plans` |
+| P2.6 | Demo | `scripts/seedDossiers.ts` | ☑ | App không còn chế độ demo. Script bootstrap giữ dữ liệu mẫu |
+
 ## A — Module /sca (160 hành động)
 
 ### S1 People list

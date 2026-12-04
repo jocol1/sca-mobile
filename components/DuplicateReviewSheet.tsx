@@ -9,11 +9,11 @@ import {
   View,
 } from "react-native";
 import { mergeDossiers } from "../lib/api";
-import { DUP_REASON_LABEL, findDuplicatePairs, type DupPair } from "../lib/duplicates";
-import { dossierHeadline, dossierMeta } from "../lib/person";
+import { findSmartDuplicatePairs } from "../lib/sca/core/duplicates";
+import { dossierHeadline, dossierMeta } from "../lib/sca/core/person";
 import { t } from "../lib/strings";
 import { color } from "../lib/theme";
-import type { ScaDossier } from "../lib/types";
+import { asCoreDossier, type ScaDossier } from "../lib/types";
 
 /** Quét trùng Source — giữ A/B hoặc bỏ qua (parity CRM DuplicateReview). */
 export function DuplicateReviewSheet({
@@ -27,7 +27,16 @@ export function DuplicateReviewSheet({
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const pairs = useMemo(() => findDuplicatePairs(rows), [rows]);
+  const pairs = useMemo(
+    () =>
+      findSmartDuplicatePairs(rows.map(asCoreDossier)).map((pair) => ({
+        id: `${pair.a.id}:${pair.b.id}`,
+        a: rows.find((row) => row.id === pair.a.id) ?? rows[0],
+        b: rows.find((row) => row.id === pair.b.id) ?? rows[0],
+        reason: pair.reason,
+      })),
+    [rows],
+  );
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
@@ -42,7 +51,7 @@ export function DuplicateReviewSheet({
   }, [open]);
 
   const visible = pairs.filter((p) => !skipped.has(p.id));
-  const current: DupPair | undefined = visible[Math.min(index, Math.max(0, visible.length - 1))];
+  const current = visible[Math.min(index, Math.max(0, visible.length - 1))];
 
   async function keep(side: "a" | "b") {
     if (!current || busy) return;
@@ -52,7 +61,7 @@ export function DuplicateReviewSheet({
       const dropRow = side === "a" ? current.b : current.a;
       await mergeDossiers(keepRow, dropRow);
       setSkipped((s) => new Set(s).add(current.id));
-      setDoneMsg(`Đã gộp vào ${dossierHeadline(keepRow)}`);
+      setDoneMsg(`Đã gộp vào ${dossierHeadline(asCoreDossier(keepRow))}`);
       onChanged();
       setIndex(0);
     } catch (err) {
@@ -83,7 +92,7 @@ export function DuplicateReviewSheet({
           <Text style={styles.hint}>
             {visible.length === 0
               ? "Không còn cặp nghi trùng."
-              : `Còn ${visible.length} cặp · ${current ? current.reasons.map((r) => DUP_REASON_LABEL[r]).join(" · ") : ""}`}
+              : `Còn ${visible.length} cặp · ${current?.reason ?? ""}`}
           </Text>
 
           <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 10, paddingBottom: 8 }}>
@@ -124,11 +133,11 @@ export function DuplicateReviewSheet({
 }
 
 function Card({ side, dossier }: { side: string; dossier: ScaDossier }) {
-  const meta = dossierMeta(dossier);
+  const meta = dossierMeta(asCoreDossier(dossier));
   return (
     <View style={styles.pairCard}>
       <Text style={styles.side}>{side}</Text>
-      <Text style={styles.name}>{dossierHeadline(dossier)}</Text>
+      <Text style={styles.name}>{dossierHeadline(asCoreDossier(dossier))}</Text>
       <Text style={styles.meta}>{[meta.phone, meta.company, meta.title].filter(Boolean).join(" · ") || "—"}</Text>
     </View>
   );

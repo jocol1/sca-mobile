@@ -11,8 +11,7 @@ import {
 } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Check, ChevronLeft, Ellipsis } from "lucide-react-native";
-import { saveDossier } from "../../lib/api";
-import { mergeDraftIntoFields } from "../../lib/mergeFields";
+import { saveDossier, writeFields } from "../../lib/api";
 import {
   MOTIVE_LEVELS,
   MOTIVE_SHOWN,
@@ -21,7 +20,7 @@ import {
   storedMotiveLabel,
   type MotiveLevelId,
   type MotiveTagId,
-} from "../../lib/motiveNeeds";
+} from "../../lib/sca/core/motiveNeeds";
 import { fieldLabel, t } from "../../lib/strings";
 import { fieldValue } from "../../lib/tabFields";
 import { color } from "../../lib/theme";
@@ -94,7 +93,7 @@ export function MotivePane({ dossier }: { dossier: ScaDossier }) {
 
   const saveExtra = useMutation({
     mutationFn: async ({ key, value, kind = "hypothesis" }: { key: string; value: string; kind?: ScaKind }) => {
-      const merged = mergeDraftIntoFields(dossier.fields, [
+      const merged = writeFields(dossier.fields, [
         { key, value: value.trim(), kind, excerpt: "motive_edit" },
       ]);
       return saveDossier({

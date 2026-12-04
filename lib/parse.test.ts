@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { bandHits, motiveTags } from "./motive";
 import { parseCommProfile, parseDated, parseNameRole } from "./parse";
+import { MOTIVE_LEVELS, parseMotiveNeeds } from "./sca/core/motiveNeeds";
 
 describe("parse helpers", () => {
   it("reads DISC and VAKAD scores", () => {
@@ -17,8 +17,10 @@ describe("parse helpers", () => {
   });
 
   it("lights esteem for Thành tựu / Địa vị", () => {
-    const tags = motiveTags("Thành tựu, Địa vị, Quyền lực");
-    const hits = bandHits(tags);
+    const parsed = parseMotiveNeeds("Thành tựu, Địa vị, Quyền lực");
+    const hits = new Set(
+      MOTIVE_LEVELS.filter((level) => level.tags.some((id) => parsed.tags.includes(id))).map((level) => level.id),
+    );
     assert.equal(hits.has("esteem"), true);
     assert.equal(hits.has("safety"), false);
   });

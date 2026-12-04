@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { useAuth } from "../lib/auth";
-import { askChatAi, extractFields, listDossiers, saveDossier } from "../lib/api";
+import { askChatAi, extractFields, listDossiers, saveDossier, writeFields } from "../lib/api";
 import {
   buildCounselAnswer,
   draftsToProposals,
@@ -22,7 +22,6 @@ import {
   summarizeDossier,
   type ChatProposal,
 } from "../lib/chatAi";
-import { mergeDraftIntoFields } from "../lib/mergeFields";
 import { fieldLabel } from "../lib/strings";
 import { color } from "../lib/theme";
 import { SCA_SOURCE_MAX, type ScaDossier } from "../lib/types";
@@ -139,7 +138,7 @@ export default function ChatAiScreen() {
     mutationFn: async (proposal: ChatProposal) => {
       const dossier = (people.data ?? []).find((p) => p.id === proposal.dossierId);
       if (!dossier) throw new Error("Không tìm thấy hồ sơ.");
-      const merged = mergeDraftIntoFields(dossier.fields, [proposal.field]);
+      const merged = writeFields(dossier.fields, [proposal.field]);
       return saveDossier({
         id: dossier.id,
         sourceText: dossier.sourceText.slice(0, SCA_SOURCE_MAX),

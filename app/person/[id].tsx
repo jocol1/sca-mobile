@@ -14,11 +14,11 @@ import { useAuth } from "../../lib/auth";
 import { listDossiers, setDossierStage, setFavorite } from "../../lib/api";
 import { shareDossierText } from "../../lib/contactActions";
 import { useScaLayout } from "../../lib/layout";
-import { dossierHeadline } from "../../lib/person";
+import { dossierHeadline } from "../../lib/sca/core/person";
 import { fieldLabel, t } from "../../lib/strings";
 import { fieldsForTab } from "../../lib/tabFields";
 import { color } from "../../lib/theme";
-import { SCA_TAB_IDS, type ScaTabId } from "../../lib/types";
+import { asCoreDossier, SCA_TAB_IDS, type ScaTabId } from "../../lib/types";
 
 export default function PersonScreen() {
   const { session } = useAuth();
@@ -77,7 +77,7 @@ export default function PersonScreen() {
     return <Redirect href={`/source-contact/${id}`} />;
   }
 
-  const title = dossier ? dossierHeadline(dossier) : t.contactsTitle;
+  const title = dossier ? dossierHeadline(asCoreDossier(dossier)) : t.contactsTitle;
   const done = dossier
     ? Object.fromEntries(SCA_TAB_IDS.map((tabId) => [tabId, fieldsForTab(dossier, tabId).length]))
     : undefined;

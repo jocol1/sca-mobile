@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Star } from "lucide-react-native";
-import { dossierHeadline, dossierMeta, initialsOf } from "../lib/person";
+import { dossierHeadline, dossierMeta, initialsOf } from "../lib/sca/core/person";
+import { asCoreDossier } from "../lib/types";
 import { color } from "../lib/theme";
 import type { ScaDossier } from "../lib/types";
 
@@ -29,8 +30,8 @@ export function ContactListRow({
   onPress: () => void;
   onLongPress?: () => void;
 }) {
-  const meta = dossierMeta(dossier);
-  const headline = dossierHeadline(dossier);
+  const meta = dossierMeta(asCoreDossier(dossier));
+  const headline = dossierHeadline(asCoreDossier(dossier));
   const phoneLine = [meta.title || meta.company, meta.phone].filter(Boolean).join(" · ");
   const tone = toneOf(headline || "?");
   const favorite = dossier.isFavorite === true;
