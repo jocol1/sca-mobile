@@ -551,3 +551,14 @@ Nguồn đã đọc: `app/(shell)/smart-contact/**/page.tsx` (14 page), client t
 | C-116 | Schema RPC directory facets / dashboard / match contacts | supabase/migrations/20260817010400_sca_dashboard_rpcs.sql |  | ☐ | Dashboard MOB đếm bảng dossier |
 | C-117 | Schema network_card_scan_cache + logs | supabase/migrations/20260708210000_network_card_scan_cache.sql |  | ☐ | Chưa bảng scan cache |
 
+
+## T4 — Tầng data trên app
+
+| ID | Mục | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|
+| P6.1 | 18 hook web (giữ query key, optimistic) | `hooks/sca/*` | ☑ | Chép nguyên, `fetch` → `scaRequest` (nhận URL web). Bản RN: `useMdUp`, `useContainerWidth` (onLayout), `useRowContextMenu` (long-press), `useMentionSplit` (AsyncStorage) |
+| P6.2 | `useFitTextarea` | — | ⚠ | Không chép: `TextInput multiline` của RN tự cao theo chữ |
+| P6.3 | `useContactMeetings` | `hooks/sca/useContactMeetings.ts` | ⚠ | Đọc bảng `sca_meetings` của app thay lịch CRM |
+| P6.4 | 6 client lib | `lib/sca/client/*` | ☑ | `File` DOM thay bằng `ScaPickedFile` |
+| P6.5 | Đọc ảnh/PDF trong Smart Input | `lib/sca/client/readSmartInputFile.ts` | ⚠ | Gọi `sai/scan/card` và `sai/scan/document`; hai route này chưa port ở sca-api |
+| P6.6 | T4.4 xoá `lib/api.ts`, `lib/sourceHub.ts` | — | ☐ | Màn cũ còn dùng; xoá khi Phase 6 thay xong màn |

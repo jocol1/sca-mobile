@@ -79,3 +79,11 @@ Route `/sai` thêm contacts CRUD, groups/:id + members, duplicates/ignore, relat
 
 - ☑ Client HTTP. `npm test`: 316 pass (thêm `httpError.test.ts`). `npx tsc --noEmit` pass.
 - ☐ T4.2–T4.4, Phase 5–7 chưa làm.
+
+## T4.2 + T4.3 — 2026-12-04 (Claude làm tiếp từ đây)
+
+Chép 18 hook sang `hooks/sca/` và 6 client lib sang `lib/sca/client/`. `scaRequest` (lib/sca/http.ts) nhận URL web nên code hook gần như nguyên văn. Chép `useChatbotTakeover` (assistantBridge hết stub) và `locales/sections/smartContact.ts`. Cài `@react-native-async-storage/async-storage` bằng `expo install`.
+
+- ☑ P6.1, P6.4. ⚠ P6.2, P6.3, P6.5. ☐ P6.6 (T4.4 chờ Phase 6).
+
+`npx tsc --noEmit` pass. `npm test`: 317 pass. `npx expo lint`: vẫn 3 error / 6 warning cũ.

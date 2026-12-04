@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-/** Web opens the CRM shell chatbot. That hook is not in this app; T6.14 mounts the assistant (T1.1). */
-function setChatbotTakeoverOpen(_open: boolean) {}
+
+import { setChatbotTakeoverOpen } from "./chatbotTakeover";
 import type { ScaIntent } from "./core/intent";
 import type { ScaDraftField, ScaSavedField } from "./types";
 

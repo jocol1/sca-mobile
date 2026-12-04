@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.4",
     "expo": "~58.0.26",
@@ -50,7 +51,7 @@
     "auth:google": "node scripts/fix-google-auth.mjs",
     "config:push": "node scripts/safe-config-push.mjs",
     "sync:core": "npx tsx scripts/syncScaCore.ts",
-    "test": "npx tsx --test lib/parse.test.ts lib/contactActions.test.ts lib/phone.test.ts lib/nav.test.ts lib/oauth.test.ts lib/sourceHub.import.test.ts lib/chatAi.test.ts lib/sca/httpError.test.ts lib/sca/core/**/*.test.ts",
+    "test": "npx tsx --test lib/parse.test.ts lib/contactActions.test.ts lib/phone.test.ts lib/nav.test.ts lib/oauth.test.ts lib/sourceHub.import.test.ts lib/chatAi.test.ts lib/sca/httpError.test.ts lib/sca/apiPath.test.ts lib/sca/core/**/*.test.ts",
     "lint": "expo lint"
   },
   "private": true
