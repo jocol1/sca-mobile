@@ -8,7 +8,10 @@ function secretBytes(): Uint8Array {
 }
 
 async function key(): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", secretBytes(), "AES-GCM", false, ["encrypt", "decrypt"]);
+  const secret = secretBytes();
+  const raw = new Uint8Array(secret.byteLength);
+  raw.set(secret);
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
 export async function encryptSecret(plain: string): Promise<string> {

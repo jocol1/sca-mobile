@@ -28,3 +28,16 @@ Ruling: Hono nạp từ `esm.sh/hono@4.6.14` — `npm:hono` trần làm Deno tes
 - ☐ P5.5 — route nghiệp vụ để T3.2. ☐ P4.17 vẫn để T3.3.
 
 Deno test `supabase/functions/sca-api/app_test.ts`: 8 pass, 0 fail (fetch giả). `npx tsc --noEmit` pass. `npm test`: 315 pass, 0 fail. `npx expo lint`: vẫn 3 error / 6 warning cũ, không thêm lỗi từ file mới.
+
+## T3.2 — 2026-12-04 13:50
+
+Port nốt route `app/api/sca` vào `sca-api`: analyze, promote, extract, assistant, search, opportunity, library, network-cleanup, mention-split, relation-trend, meeting-brief, meeting-history, advisor/*, i18n, photo. Giữ dossier/lookup đã viết. `GET /photo` trả `{url}`.
+
+Sửa kiểu Deno: `c.json` dùng `ContentfulStatusCode` (Hono `4.6.15`, vì `4.6.14` chưa export kiểu này). `crypto.subtle.importKey` nhận bản sao `Uint8Array` mới. Test: `npx -y deno test --allow-env --allow-net --allow-read supabase/functions/sca-api/` — không `--no-check`.
+
+- ☑ P5.5, P5.5a–P5.5k — route và mã lỗi như web.
+- ⚠ P5.5l — không `sca_directory_full`; nhóm smart chỉ có câu chữ khớp rỗng tới khi có pgvector (T3.3).
+- ⚠ P5.5m — ghi chú cá nhân đọc `sca_notes`.
+- ☐ P4.17 — pgvector vẫn để T3.3. Test happy-path từng route (có DB) để T3.4.
+
+`deno check` sạch. Deno test: 11 pass, 0 fail.

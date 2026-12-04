@@ -105,8 +105,28 @@ Trên seed: trước `sca_dossiers` 6 (source 3, smart 3), `sca_threads` 2, `sca
 | P5.1 | Hono + auth 401 giống `SCA_UNAUTH_JSON` | `supabase/functions/sca-api/app.ts`, `auth.ts`, `index.ts` | ☑ | Đã gọi local serve. `verify_jwt` tắt để thân 401 là của app |
 | P5.2 | Tài khoản khóa | `supabase/functions/sca-api/auth.ts` | ⚠ | Web gọi `check_profile_access`. App không có RPC đó. Dùng `profiles.disabled_at`: có thì 403 `profile_blocked`, lỗi đọc thì 503 |
 | P5.3 | `npm run sync:core` | `scripts/syncScaCore.ts`, `supabase/functions/_shared/sca/**` | ☑ | 70 file. Import tương đối có đuôi `.ts`. `zod` thành `npm:zod@4.4.3` |
-| P5.4 | `runStage`, `dispatchChat`, `dispatchToolChat`, `dispatchVisionExtract`, `requireSmartContactChatStage` | `supabase/functions/_shared/ai.ts` | ⚠ | Hành vi stage/fallback/usage theo web nhưng provider là 3 dòng `ai_providers` (openai/gemini/anthropic), không có bảng `sca_ai_models`. Hono nạp từ `https://esm.sh/hono@4.6.14` vì `npm:hono` trần khiến Deno test cài cả cây phụ thuộc Expo. Không in key |
-| P5.5 | Route nghiệp vụ `/dossiers`, `/extract`, … | | ☐ | T3.2 |
+| P5.4 | `runStage`, `dispatchChat`, `dispatchToolChat`, `dispatchVisionExtract`, `requireSmartContactChatStage` | `supabase/functions/_shared/ai.ts` | ⚠ | Hành vi stage/fallback/usage theo web nhưng provider là 3 dòng `ai_providers` (openai/gemini/anthropic), không có bảng `sca_ai_models`. Hono nạp từ `https://esm.sh/hono@4.6.15` (4.6.14 chưa export `ContentfulStatusCode`) vì `npm:hono` trần khiến Deno test cài cả cây phụ thuộc Expo. Không in key |
+| P5.5 | Route nghiệp vụ `/dossiers`, `/extract`, … | `supabase/functions/sca-api/routes/**`, `server/**` | ☑ | Đủ path/method trong plan T3.2. `GET /photo` trả `{url}` (không 302). Chi tiết lệch ở mục T3.2 |
+
+## T3.2 — Route nghiệp vụ sca-api
+
+Cùng path, method, body, mã lỗi với `app/api/sca`. Giới hạn số lượng giữ trong core đã sync (source 8000, field 500, list 100, delete/demote 40, promote 50, import 1000 batch 40, …). `deno check` + `deno test --allow-env --allow-net --allow-read` (không `--no-check`): 11 pass.
+
+| ID | Mục | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|
+| P5.5a | Dossier GET/POST/PATCH, favorite, pin, delete, demote, import, proposals | `routes/dossiers.ts` | ☑ | Giữ từ lượt trước, thêm analyze + promote |
+| P5.5b | `GET/POST/PUT /dossiers/analyze` | `routes/dossiers.ts`, `server/analyzeDossier.ts` | ☑ | 404 hồ sơ, 422 tài liệu chọn chưa có chữ, 503 chưa có model, 502 lỗi model |
+| P5.5c | `POST /dossiers/promote` | `server/promoteFromDirectory.ts` | ☑ | Đọc `sca_directory` |
+| P5.5d | `POST /extract`, `/assistant`, `/search`, `/opportunity` | `routes/extract.ts`, `assistant.ts`, `search.ts`, `opportunity.ts` | ☑ | Assistant: 22 write tool thành thẻ, chưa ghi DB |
+| P5.5e | Library GET/POST/PATCH/DELETE | `routes/library.ts`, `server/libraryRepo.ts`, `summarizeLibrary.ts`, `setAvatar.ts`, `pageDate.ts` | ☑ | PDF qua `esm.sh/unpdf@1.6.2`. Tìm web Gemini grounding |
+| P5.5f | network-notes, network-cleanup, mention-split, relation-trend | `routes/lookup.ts`, `network-cleanup.ts`, `mention-split.ts`, `relation-trend.ts` | ☑ | Nhãn quan hệ lấy từ `i18n/scaModule.ts` |
+| P5.5g | meeting-brief, meeting-history | `routes/meeting-brief.ts`, `meeting-history.ts` | ☑ | Lịch sử Source ghi `sca_interactions` |
+| P5.5h | advisor analyze/plan/suggest/council/after/plans | `routes/advisor.ts` | ☑ | |
+| P5.5i | `GET/POST /i18n` | `routes/i18n.ts`, `server/i18nCatalog.ts` | ☑ | Catalog từ sca + smartContact + nhãn nav `sca*` |
+| P5.5j | `GET /photo` | `routes/photo.ts` | ☑ | `{url}` signed URL, không redirect 302 |
+| P5.5k | user-by-phone, smart-profiles, smart-message-peers | `routes/lookup.ts` | ☑ | |
+| P5.5l | Nhóm thông minh theo câu chữ / `sca_directory_full` | `server/directoryRepo.ts`, `groupRepo.ts` | ⚠ | Không có view `sca_directory_full` (P4.2): đọc `sca_directory`. Nhóm smart chỉ có `ai_query` khớp rỗng vì chưa có `sca_embeddings` (P4.17, T3.3). Nhóm smart có rule có cấu trúc vẫn lọc được |
+| P5.5m | Ghi chú cá nhân cho `find_common` | `server/userNotes.ts` | ⚠ | Web đọc bảng `notes`. App đọc `sca_notes` (`owner_id`, `content`) |
 
 ## A — Module /sca (160 hành động)
 

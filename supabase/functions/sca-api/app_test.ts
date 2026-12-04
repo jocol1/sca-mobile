@@ -11,6 +11,21 @@ import {
   type ScaResolvedModel,
 } from "../_shared/ai.ts";
 import { SCA_UNAUTH_JSON, ScaBlockedError, createScaApp, rewriteScaRequest } from "./app.ts";
+import { registerAdvisorRoutes } from "./routes/advisor.ts";
+import { registerAssistantRoutes } from "./routes/assistant.ts";
+import { registerDossierRoutes } from "./routes/dossiers.ts";
+import { registerExtractRoutes } from "./routes/extract.ts";
+import { registerI18nRoutes } from "./routes/i18n.ts";
+import { registerLibraryRoutes } from "./routes/library.ts";
+import { registerLookupRoutes } from "./routes/lookup.ts";
+import { registerMeetingBriefRoutes } from "./routes/meeting-brief.ts";
+import { registerMeetingHistoryRoutes } from "./routes/meeting-history.ts";
+import { registerMentionSplitRoutes } from "./routes/mention-split.ts";
+import { registerNetworkCleanupRoutes } from "./routes/network-cleanup.ts";
+import { registerOpportunityRoutes } from "./routes/opportunity.ts";
+import { registerPhotoRoutes } from "./routes/photo.ts";
+import { registerRelationTrendRoutes } from "./routes/relation-trend.ts";
+import { registerSearchRoutes } from "./routes/search.ts";
 
 const model: ScaResolvedModel = {
   modelId: "openai",
@@ -194,6 +209,93 @@ Deno.test("runStage records usage and an unconfigured stage is 503", async () =>
     assert(err instanceof ScaNotConfiguredError);
     assertEquals(statusForAiError(err), 503);
   }
+});
+
+Deno.test("dossier routes keep the web validation errors", async () => {
+  const app = createScaApp(async () => ({ user: { id: "user-1" }, supabase: {}, admin: {} }), registerDossierRoutes);
+  const saved = await app.request("/sca-api/dossiers", {
+    method: "POST",
+    headers: { Authorization: "Bearer session", "content-type": "application/json" },
+    body: "{}",
+  });
+  assertEquals(saved.status, 400);
+  assertEquals(await saved.json(), { error: "Hồ sơ chưa hợp lệ. Duyệt lại các trường rồi lưu." });
+
+  const favorite = await app.request("/sca-api/dossiers/favorite", {
+    method: "POST",
+    headers: { Authorization: "Bearer session", "content-type": "application/json" },
+    body: JSON.stringify({ id: "b0000000-0000-4000-8000-000000000001" }),
+  });
+  assertEquals(favorite.status, 400);
+  assertEquals(await favorite.json(), { error: "Thiếu trạng thái yêu thích." });
+
+  const removed = await app.request("/sca-api/dossiers/delete", {
+    method: "POST",
+    headers: { Authorization: "Bearer session", "content-type": "application/json" },
+    body: JSON.stringify({ ids: [] }),
+  });
+  assertEquals(removed.status, 400);
+  assertEquals(await removed.json(), { error: "Chưa chọn hồ sơ." });
+});
+
+Deno.test("lookup routes keep the web empty and invalid cases", async () => {
+  const app = createScaApp(async () => ({ user: { id: "user-1" }, supabase: {}, admin: {} }), (api) => {
+    registerDossierRoutes(api);
+    registerLookupRoutes(api);
+  });
+  const phone = await app.request("/sca-api/user-by-phone", { headers: { Authorization: "Bearer session" } });
+  assertEquals(phone.status, 200);
+  assertEquals(await phone.json(), { userId: null });
+
+  const notes = await app.request("/sca-api/network-notes", { headers: { Authorization: "Bearer session" } });
+  assertEquals(notes.status, 400);
+  assertEquals(await notes.json(), { error: "Hồ sơ chưa hợp lệ. Duyệt lại các trường rồi lưu." });
+});
+
+Deno.test("remaining sca routes keep the web validation errors", async () => {
+  const app = createScaApp(async () => ({ user: { id: "user-1" }, supabase: {}, admin: {} }), (api) => {
+    registerDossierRoutes(api);
+    registerExtractRoutes(api);
+    registerAssistantRoutes(api);
+    registerSearchRoutes(api);
+    registerOpportunityRoutes(api);
+    registerLibraryRoutes(api);
+    registerNetworkCleanupRoutes(api);
+    registerMentionSplitRoutes(api);
+    registerRelationTrendRoutes(api);
+    registerMeetingBriefRoutes(api);
+    registerMeetingHistoryRoutes(api);
+    registerAdvisorRoutes(api);
+    registerI18nRoutes(api);
+    registerPhotoRoutes(api);
+  });
+  const headers = { Authorization: "Bearer session", "content-type": "application/json" };
+  const post = (path: string, body: unknown) =>
+    app.request(`/sca-api${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+
+  const extracted = await post("/extract", {});
+  assertEquals(extracted.status, 400);
+  assertEquals(await extracted.json(), { error: "Dán một đoạn chat trước." });
+
+  const searched = await post("/search", { query: "" });
+  assertEquals(searched.status, 400);
+  assertEquals(await searched.json(), { error: "Nhập từ cần tìm (dưới 200 ký tự)." });
+
+  const promoted = await post("/dossiers/promote", {});
+  assertEquals(promoted.status, 400);
+  assertEquals(await promoted.json(), { error: "Chọn liên hệ từ danh bạ rác trước." });
+
+  const history = await post("/meeting-history", {});
+  assertEquals(history.status, 400);
+
+  const lang = await app.request("/sca-api/i18n?lang=xx", { headers: { Authorization: "Bearer session" } });
+  assertEquals(lang.status, 400);
+  assertEquals(await lang.json(), { error: "Ngôn ngữ không hợp lệ." });
+
+  const anonymous = createScaApp(async () => null, registerExtractRoutes);
+  const denied = await anonymous.request("/sca-api/extract", { method: "POST", headers, body: "{}" });
+  assertEquals(denied.status, 401);
+  assertEquals(await denied.json(), SCA_UNAUTH_JSON);
 });
 
 Deno.test("redact strips bearer tokens and provider keys", () => {

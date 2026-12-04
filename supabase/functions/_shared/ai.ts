@@ -138,11 +138,11 @@ function isReplyLanguage(value: unknown): value is ScaReplyLanguage {
   return typeof value === "string" && value in LANGUAGE_NAMES;
 }
 
-function currentReplyLanguage(): ScaReplyLanguage {
+export function currentReplyLanguage(): ScaReplyLanguage {
   return replyLanguage.getStore() ?? "vi";
 }
 
-function replyInstruction(lang: ScaReplyLanguage): string {
+export function replyInstruction(lang: ScaReplyLanguage): string {
   const name = LANGUAGE_NAMES[lang];
   return `Output language: the user reads Smart Contact AI in ${name}. Write every human-readable text value in ${name}, even where earlier instructions say to write in Vietnamese or to call yourself "em" (use plain, polite ${name} instead). Keep JSON keys, ids, enum and field-key values, placeholders, proper names and quoted excerpts of the source exactly as they are.`;
 }
@@ -290,6 +290,14 @@ async function modelFromRow(row: ProviderRow, isFallback: boolean): Promise<ScaR
     embeddingDims: null,
     isFallback,
   };
+}
+
+/** Same job as the web `resolveBinding`: primary model for a stage, then one fallback. */
+export async function resolveBinding(
+  admin: SupabaseClient,
+  stage: ScaStage,
+): Promise<{ primary: ScaResolvedModel | null; fallback: ScaResolvedModel | null }> {
+  return resolveStageModels(admin, stage);
 }
 
 export async function resolveStageModels(
