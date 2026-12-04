@@ -1,0 +1,42 @@
+---
+description: Luật port module SCA từ web CRM sang app sca-mobile. Áp dụng cho mọi việc port, sửa màn hình, backend, database của SCA.
+globs:
+alwaysApply: true
+---
+
+# Luật port SCA (bắt buộc)
+
+Plan gốc: `docs/port/SCA_PORT_PLAN.md`. Checklist: `docs/port/sca-parity.md`. Đọc cả hai trước khi làm bất kỳ Task nào.
+
+Nguồn chuẩn (CHỈ ĐỌC, không sửa): `E:\Thinhnguyen\real-estate-crm`
+- Module gốc: `features/sca/`
+- Module đi kèm: `features/smart-contact-ai/`
+- API: `app/api/sca/`, `app/api/smart-contact-ai/`
+- Schema: `supabase/migrations/*sca*.sql`
+
+## Quyết định đã chốt — không được đổi
+1. App độc lập, dùng **Supabase riêng** của sca-mobile. Không gọi API CRM, không import file từ CRM lúc runtime — **chép file** sang.
+2. Port **cả** `/sca` **và** các trang smart-contact-ai đi kèm.
+3. **UI theo web**: xanh dương/slate, Inter + Be Vietnam Pro, cùng icon, cùng bố cục, cùng chữ. Bỏ tông xanh lá cũ.
+
+## Cách làm
+- **Mỗi lượt chỉ làm 1 Task** (T0.1, T1.1, T6.9…), đúng thứ tự trong plan. Không tự nhảy sang Task khác.
+- **Trước khi viết code: mở và đọc hết các file web** liệt kê trong Task. Gặp file web liên quan chưa liệt kê → đọc thêm và bổ sung vào parity.
+- **Chép trước, sửa sau.** Giữ nguyên logic, thứ tự, tên hàm, tên biến, chuỗi hiển thị; chỉ đổi DOM → React Native theo bảng mapping ở mục 2 của plan.
+- **Không** đơn giản hoá, **không** gộp tab, **không** bỏ trạng thái loading/empty/error, **không** bỏ confirm/toast/giới hạn số lượng.
+- **Không** mock, dữ liệu giả, `TODO`, "Sắp có", "mai làm tiếp" trong code giao nộp. Chưa có backend thì chưa hiển thị nút.
+- **Không bịa tính năng** không có ở web.
+- Giữ nguyên **contract API** (path, method, body, response, mã lỗi) và **React Query key** như web.
+- Chữ hiển thị lấy từ i18n của web (`locales/sections/scaModule.ts`, `features/sca/i18n/`), không tự đặt câu.
+- Không làm được trên mobile → đánh ⚠ trong parity kèm lý do. **Không lặng lẽ bỏ.**
+
+## Khi xong mỗi Task
+1. `npx tsc --noEmit` và `npm test` phải pass.
+2. Cập nhật `docs/port/sca-parity.md`: cột "File mobile" + trạng thái (☑ đúng như web / ⚠ lệch, ghi lý do / ☐ chưa có) cho mọi mục của Task. Không để trống.
+3. Báo lại: danh sách mục ☑, ⚠ (kèm lý do), ☐ còn lại.
+4. Commit riêng: `port(sca): <task id> <mô tả>`.
+
+## An toàn
+- Migration chạy trên Supabase local/branch trước, **không** chạy thẳng vào project thật khi chưa được chủ dự án đồng ý.
+- Không xoá dữ liệu production. Không commit `.env`, key, token.
+- Không đụng `android/` build output, file APK.

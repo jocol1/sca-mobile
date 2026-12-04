@@ -1,0 +1,427 @@
+# SCA parity checklist
+
+Trạng thái: ☐ chưa có · ⚠ có nhưng lệch web (ghi lệch gì) · ☑ đúng như web.
+Cursor: cập nhật cột "File mobile" + "Trạng thái" sau mỗi Task (xem `SCA_PORT_PLAN.md`). Không được để trống trạng thái.
+
+Baseline T0.3 (2026-12-04), chưa port đúng web nên không có ☑.
+A1–A160: ☑ 0 · ⚠ 83 · ☐ 77. U1–U38: ☑ 0 · ⚠ 22 · ☐ 16. C: ☑ 0 · ⚠ 24 · ☐ 93 (117 dòng).
+
+Nguyên nhân lệch chung: app gọi Supabase trực tiếp, dossier một bảng có cột `stage`, counsel/library/strategy/quan hệ nhét vào `fields`, query key tự đặt, chữ trong `lib/strings.ts`, còn token xanh lá.
+
+## A — Module /sca (160 hành động)
+
+### S1 People list
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A1 | Tìm theo chữ | `dossierMatchesQuery` (name, alias, phone, title, company, sector, birth_date) — `C\PeopleList.tsx` | lib/person.ts; components/PeopleList.tsx; components/PeopleDesktop.tsx | ⚠ | Bản tự chế: Supabase trực tiếp, query key lệch web, chưa contract /api/sca. Có dossierMatchesQuery tự viết |
+| A2 | Tìm bằng giọng nói | `C\ScaMic.tsx` |  | ☐ | Chưa ScaMic / đọc chính tả |
+| A3 | Xoá ô tìm | `C\PeopleMobileList.tsx`/`PeopleDesktopList.tsx` | components/PeopleList.tsx; components/PeopleDesktop.tsx | ⚠ | Có nút xoá ô tìm; không port PeopleMobileList/PeopleDesktopList |
+| A4 | Chip lọc `SCA_LIST_FILTERS`: all, recent (14 ngày), favorite, company; sắp xếp `sortDossiers` (ghim trước, mới nhất) | features/sca/components/PeopleList.tsx | lib/types.ts; lib/person.ts; components/PeopleList.tsx | ⚠ | Có SCA_LIST_FILTERS + sortDossiers; query key sca-people, không ["sca","dossiers"] |
+| A5 | Mở người | `goPerson` | app/person/[id].tsx; components/PeopleList.tsx | ⚠ | Mở /person/:id; web dùng ?id= / goPerson |
+| A6 | Thêm thủ công | `scaNewPersonHref` → `startManual` | app/add.tsx | ⚠ | Form phẳng SCA_CARD_KEYS; không ManualForm / scaNewPersonHref |
+| A7 | "AI thêm nhanh" | mở Smart Input sheet | app/smart-input.tsx | ⚠ | Màn full-screen; web là Smart Input sheet |
+| A8 | Quick add | `openQuickAdd` |  | ☐ | Chưa Quick Add (source / smart / both, batch ≤30) |
+| A9 | Gọi điện | `tel:` | components/ContactActions.tsx; components/PeopleDesktop.tsx; app/source-contact/[id].tsx | ⚠ | Có tel:; PeopleList điện thoại không có nút gọi |
+| A10 | Yêu thích bật/tắt (optimistic) | `H\useScaFavorite.ts` | lib/api.ts; components/PeopleList.tsx | ⚠ | Yêu thích ghi supabase; không useScaFavorite |
+| A11 | Ghim/bỏ ghim | `H\useScaPin.ts` | lib/api.ts; components/PeopleList.tsx | ⚠ | Có ghim; không useScaPin / POST dossiers/pin |
+| A12 | Chia sẻ (copy text) | `dossierShareText` — `C\ShareContactSheet.tsx` | lib/contactActions.ts; components/PeopleList.tsx | ⚠ | Share.share của OS; không ShareContactSheet + copy text |
+| A13 | Nhân bản (" (bản sao)") | `L\duplicateContact.ts` |  | ☐ | Chưa nhân bản dossierShare / duplicateContact |
+| A14 | Menu ngữ cảnh (long-press) | `H\useRowContextMenu.ts` | components/ActionSheet.tsx; components/PeopleList.tsx | ⚠ | ActionSheet thiếu đủ mục menu web |
+| A15 | Vào chế độ chọn nhiều | features/sca/components/PeopleList.tsx | app/(app)/sources.tsx | ⚠ | Chọn nhiều chỉ ở Sources để promote; People list Smart không có |
+| A16 | Chọn tất cả | features/sca/components/PeopleList.tsx | app/(app)/sources.tsx | ⚠ | Chọn nhiều chỉ ở Sources để promote; People list Smart không có |
+| A17 | Hàng loạt "Về Sources" (≤40, confirm) | `L\demoteToSource.ts` |  | ☐ | Chưa hàng loạt về Sources ≤40 |
+| A18 | Hàng loạt xoá (≤40, confirm liệt kê tên) | `L\deleteContacts.ts` |  | ☐ | Chưa hàng loạt xoá ≤40 |
+| A19 | Đưa 1 người về Sources (confirm) | features/sca/lib/deleteContacts.ts | app/person/[id].tsx | ⚠ | Đổi stage trên sca_dossiers; web dùng sca_smart_profiles + promote/demote API |
+| A20 | Xoá 1 người | features/sca/lib/deleteContacts.ts |  | ☐ | Chưa xoá 1 người đúng flow web |
+| A21 | Xuất JSON (`smart-contact-export` v1) | `SCA\core\contactsTransfer.ts` |  | ☐ | Chưa xuất/nhập JSON smart-contact-export |
+| A22 | Nhập JSON (batch 40, ≤1000, hiện created/skipped/failed) | `C\ContactsTransfer.tsx` |  | ☐ | Chưa xuất/nhập JSON smart-contact-export |
+| A23 | Thử lại khi lỗi tải | `refetch` | components/PeopleList.tsx | ⚠ | Có refetch khi lỗi tải; không hook web |
+
+### Quick Add
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A24 | Chọn đích: source / smart / both | features/sca/components/ScaQuickAddSheet.tsx |  | ☐ | Chưa Quick Add |
+| A25 | Chip ngành `SCA_QUICK_SECTORS` | features/sca/components/ScaQuickAddSheet.tsx |  | ☐ | Chưa Quick Add |
+| A26 | Lưu 1 người (validate alias hoặc họ tên, email hợp lệ; source→contacts, smart→dossiers, both→tạo source rồi promote) | features/sca/components/ScaQuickAddSheet.tsx |  | ☐ | Chưa Quick Add |
+| A27 | Chế độ batch, thêm/xoá dòng (≤30) | features/sca/components/ScaQuickAddSheet.tsx |  | ☐ | Chưa Quick Add |
+| A28 | Lưu batch | features/sca/components/ScaQuickAddSheet.tsx |  | ☐ | Chưa Quick Add |
+| A29 | Mở contact vừa tạo | features/sca/components/ScaQuickAddSheet.tsx |  | ☐ | Chưa Quick Add |
+
+### Smart Input
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A30 | Dán text | features/sca/components/SmartInputCard.tsx | app/smart-input.tsx | ⚠ | Gõ và dán text; không sheet, không pending draft |
+| A31 | Gõ text | features/sca/components/SmartInputCard.tsx | app/smart-input.tsx | ⚠ | Gõ và dán text; không sheet, không pending draft |
+| A32 | Đọc chính tả trực tiếp | features/sca/components/SmartInputCard.tsx |  | ☐ | Chưa đọc chính tả trực tiếp |
+| A33 | Đính kèm tài liệu (text đọc local, PDF → scan/document) | features/sca/components/SmartInputCard.tsx |  | ☐ | Chưa đính kèm tài liệu / PDF → scan/document |
+| A34 | Scan ảnh danh thiếp (scan/card) | features/sca/components/SmartInputCard.tsx | app/smart-input.tsx; app/source-scan.tsx; lib/api.ts | ⚠ | Scan ảnh tự chế; không POST scan/card của web |
+| A35 | Chọn đích: người mới hoặc dossier có sẵn | features/sca/components/SmartInputCard.tsx | app/smart-input.tsx | ⚠ | Query id merge vào 1 dossier; không chọn người mới hoặc dossier có sẵn như sheet |
+| A36 | Phân loại `extractScaDraft` (POST extract) | features/sca/components/SmartInputCard.tsx | lib/api.ts; supabase/functions/ai-extract | ⚠ | extractFields khác contract POST /api/sca/extract |
+| A37 | Áp dụng preview `applyPreview` → `setPendingScaDraft`/`applyScaDraft` | features/sca/components/SmartInputCard.tsx | app/smart-input.tsx; lib/mergeFields.ts | ⚠ | Áp preview rồi saveDossier; không setPendingScaDraft / applyScaDraft |
+
+### S2 Form người mới
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A38 | Sửa field (sửa hypothesis → thành fact) | features/sca/components/ManualForm.tsx | app/add.tsx | ⚠ | Sửa field phẳng; không hypothesis → fact |
+| A39 | Chip gợi ý | features/sca/components/ManualForm.tsx |  | ☐ | Chưa chip gợi ý FieldSuggestions |
+| A40 | Đổi section/tab | features/sca/components/ManualForm.tsx |  | ☐ | Chưa đổi section/tab trên form người mới |
+| A41 | Thêm/xoá dòng lịch sử | features/sca/components/ManualForm.tsx |  | ☐ | Chưa thêm/xoá dòng lịch sử trên form mới |
+| A42 | Thêm/xoá sự kiện đời | features/sca/components/ManualForm.tsx |  | ☐ | Chưa thêm/xoá sự kiện đời trên form mới |
+| A43 | Thêm/xoá người được nhắc | features/sca/components/ManualForm.tsx |  | ☐ | Chưa thêm/xoá người được nhắc trên form mới |
+| A44 | Xoá form (confirm) | features/sca/components/ManualForm.tsx |  | ☐ | Chưa xoá form (confirm) |
+| A45 | Lưu (`hasRequiredIdentity`) | features/sca/components/ManualForm.tsx | app/add.tsx; lib/person.ts | ⚠ | Có hasRequiredIdentity; form không đủ field web |
+| A46 | Về danh sách | features/sca/components/ManualForm.tsx | app/add.tsx | ⚠ | Back / replace sau lưu; không luồng startManual web |
+
+### S3 Dossier header
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A47 | Back | features/sca/components/SavedDossier.tsx | app/person/[id].tsx; components/ScreenHeader.tsx | ⚠ | Back tự chế |
+| A48 | Đổi tab / vuốt (<540px) | features/sca/components/SavedDossier.tsx | app/person/[id].tsx; components/TabStrip.tsx | ⚠ | Vuốt đổi tab tự viết; không ScaSwipeTabs <540px |
+| A49 | Ẩn/hiện side nav (lưu `sca-nav-hidden`) | features/sca/components/SavedDossier.tsx |  | ☐ | Chưa ẩn/hiện side nav, chưa key sca-nav-hidden |
+| A50 | Yêu thích | features/sca/components/SavedDossier.tsx | app/person/[id].tsx | ⚠ | Yêu thích qua supabase |
+| A51 | Về Sources | features/sca/components/SavedDossier.tsx | app/person/[id].tsx | ⚠ | Đổi stage trên sca_dossiers; web dùng sca_smart_profiles + promote/demote API |
+| A52 | "AI thêm nhanh" khoá theo người (chỉ tab profile) | features/sca/components/SavedDossier.tsx | app/person/[id].tsx | ⚠ | Nút phân tích/smart-input không khoá chỉ tab profile |
+| A53 | Phân tích AI 3 lựa chọn (dữ liệu hiện có / thêm thông tin / smart add) | features/sca/components/SavedDossier.tsx | components/AnalysisScopeSheet.tsx | ⚠ | Sheet tự chế; không 3 lựa chọn AnalyzeChoiceSheet |
+| A54 | Xem preview phân tích, tick đề xuất, áp dụng (PUT analyze accept), nhảy tới tab đích | features/sca/components/SavedDossier.tsx |  | ☐ | Chưa preview phân tích, tick đề xuất, PUT analyze |
+| A55 | Chọn hình mẫu lịch sử (self/ai/confirmed) | features/sca/components/SavedDossier.tsx | components/PortraitStrip.tsx | ⚠ | Dải chân dung tự chế; chưa PortraitPicker self/ai/confirmed |
+
+### Tab Profile
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A56 | Sửa inline (PATCH full fields) | features/sca/components/ProfileTab.tsx | components/tabs/ProfilePane.tsx; lib/api.ts | ⚠ | Sửa inline rồi saveDossier; không PATCH fields của web |
+| A57 | Gọi điện | features/sca/components/ProfileTab.tsx | components/ContactActions.tsx; components/tabs/ProfilePane.tsx | ⚠ | Có tel:; layout không phải ProfileTab web |
+| A58 | Lấy số điện thoại từ source contact | features/sca/components/ProfileTab.tsx |  | ☐ | Chưa lấy số điện thoại từ source contact |
+| A59 | Sửa điểm mạnh/hạn chế/ghi chú | features/sca/components/ProfileTab.tsx | components/tabs/ProfilePane.tsx | ⚠ | Sửa điểm mạnh/hạn chế/ghi chú trong fields, không inline web |
+
+### Tab Personality
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A60 | Chấp nhận đề xuất AI | features/sca/components/PsychInbox.tsx |  | ☐ | Chưa chấp nhận / sửa-chấp nhận / từ chối đề xuất AI |
+| A61 | Sửa rồi chấp nhận | features/sca/components/PsychInbox.tsx |  | ☐ | Chưa chấp nhận / sửa-chấp nhận / từ chối đề xuất AI |
+| A62 | Từ chối | features/sca/components/PsychInbox.tsx |  | ☐ | Chưa chấp nhận / sửa-chấp nhận / từ chối đề xuất AI |
+| A63 | Sửa section tâm lý inline (8 section) | features/sca/components/PsychInbox.tsx |  | ☐ | PersonalityPane chỉ đọc field; không sửa 8 section |
+| A64 | Chấp nhận chip đoán/gợi ý (CommunicationProfile DISC/VAKAD chỉ đọc) | features/sca/components/PsychInbox.tsx |  | ☐ | Có vẽ DISC/VAKAD nếu field communication đã có; không chip đoán để chấp nhận |
+
+### Tab Motive
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A65 | Gọi | features/sca/components/MotiveNeedsPyramid.tsx |  | ☐ | Tab Motive không có nút gọi |
+| A66 | Mở Zalo (`zaloHref`) | features/sca/components/MotiveNeedsPyramid.tsx |  | ☐ | Tab Motive không mở Zalo. zaloHref chỉ nằm ở ContactActions (profile/nguồn) |
+| A67 | Sửa tầng tháp nhu cầu + tag + note | features/sca/components/MotiveNeedsPyramid.tsx | components/tabs/MotivePane.tsx; lib/motiveNeeds.ts | ⚠ | Tháp tag+note tự viết, lưu fields; không MotiveNeedsPyramid web |
+| A68 | Áp dụng gợi ý động lực AI (merge rồi reject proposals) | features/sca/components/MotiveNeedsPyramid.tsx |  | ☐ | Chưa áp dụng gợi ý động lực AI rồi reject proposals |
+
+### Tab Relations
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A69 | Pan/pinch/drag canvas | features/sca/components/inline/InlinePowerMap.tsx | app/power-map.tsx; lib/powerMap.ts | ⚠ | Pan/pinch SVG tự chế; không canvas InlinePowerMap |
+| A70 | Mở slot (8 slot: approver, respected, advisor, aligned, introducer, rival, trusted, influences; `above`→approver) | features/sca/components/inline/InlinePowerMap.tsx | components/tabs/RelationsPane.tsx; app/power-map.tsx | ⚠ | Liệt kê role trong fields; không 8 slot PowerSlotPanel |
+| A71 | Thêm người vào slot | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa thêm/sửa/xoá người trong slot, chưa Lưu/Huỷ bản đồ |
+| A72 | Sửa người trong slot | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa thêm/sửa/xoá người trong slot, chưa Lưu/Huỷ bản đồ |
+| A73 | Xoá người khỏi slot | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa thêm/sửa/xoá người trong slot, chưa Lưu/Huỷ bản đồ |
+| A74 | Lưu bản đồ | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa thêm/sửa/xoá người trong slot, chưa Lưu/Huỷ bản đồ |
+| A75 | Huỷ sửa | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa thêm/sửa/xoá người trong slot, chưa Lưu/Huỷ bản đồ |
+| A76 | Thêm người được nhắc | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa người được nhắc / đưa vào slot |
+| A77 | Sửa/xoá người được nhắc | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa người được nhắc / đưa vào slot |
+| A78 | Đưa người được nhắc vào slot | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa người được nhắc / đưa vào slot |
+| A79 | Gộp 2 người (`networkMerge.ts`) | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa gộp 2 người |
+| A80 | AI dọn dẹp (network-cleanup) | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa AI dọn mạng |
+| A81 | Tạo contact từ tên (quick add điền sẵn, 1 hoặc nhiều) | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa tạo contact từ tên trên bản đồ |
+| A82 | Mở dossier người đã biết | features/sca/components/inline/InlinePowerMap.tsx | app/power-map.tsx | ⚠ | Chạm node để đổi tâm; không mở dossier người đã biết |
+| A83 | Sửa network notes (highlight, resources, note, company, title, sector, phone | PUT network-notes) |  | ☐ | Chưa sửa network notes (PUT network-notes) |
+| A84 | Kéo giãn độ rộng list (lưu storage); tên được tách tự động `useMentionSplit` | features/sca/components/inline/InlinePowerMap.tsx |  | ☐ | Chưa kéo rộng list / useMentionSplit |
+
+### Tab History
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A85 | Thêm mốc thân thiết | features/sca/components/HistoryPane.tsx | components/tabs/HistoryPane.tsx | ⚠ | Thêm dòng chữ upcoming/history vào fields; không RelationMilestoneSheet |
+| A86 | Sửa mốc | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa sửa mốc |
+| A87 | "AI phân tích" xu hướng (relation-trend, lưu dòng `#ai/`) | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa AI phân tích xu hướng |
+| A88 | Thêm tương tác (meet/call/message/email/other) | features/sca/components/HistoryPane.tsx | components/tabs/HistoryPane.tsx | ⚠ | Thêm dòng tự do; không loại meet/call/message/email/other |
+| A89 | Sửa | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa sửa tương tác |
+| A90 | Xoá | features/sca/components/HistoryPane.tsx | components/tabs/HistoryPane.tsx | ⚠ | Xoá dòng fields, không confirm |
+| A91 | Tìm tương tác | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa tìm tương tác |
+| A92 | Lọc theo loại | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa lọc theo loại |
+| A93 | Chuyển tương tác sang sự kiện đời | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa chuyển tương tác sang sự kiện đời |
+| A94 | Tạo sự kiện lịch từ cuộc gặp sắp tới | features/sca/components/HistoryPane.tsx |  | ☐ | Chưa tạo sự kiện lịch từ cuộc gặp sắp tới |
+
+### Tab Strategy
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A95 | Chọn mục tiêu (acquaint, maintain, business, partner, learn, other) | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx; lib/strategyPlan.ts | ⚠ | Mục tiêu/trạng thái/cho-nhận lưu JSON field strategy, không StrategyPlanBoard web |
+| A96 | Trạng thái quan hệ (new, met, cooperating, close) | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx; lib/strategyPlan.ts | ⚠ | Mục tiêu/trạng thái/cho-nhận lưu JSON field strategy, không StrategyPlanBoard web |
+| A97 | Sửa "mình cho"/"họ cho" | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx; lib/strategyPlan.ts | ⚠ | Mục tiêu/trạng thái/cho-nhận lưu JSON field strategy, không StrategyPlanBoard web |
+| A98 | Thêm hành động (task/event, có ngày) | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx | ⚠ | Thêm task/event không có ngày lịch |
+| A99 | Sửa/xoá hành động | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx | ⚠ | Xoá được; không sửa nội dung hành động |
+| A100 | Chạm trạng thái xoay todo→doing→done | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx; lib/strategyPlan.ts | ⚠ | Xoay trạng thái local; không lưu như web |
+| A101 | Tạo sự kiện lịch | features/sca/components/StrategyPlanBoard.tsx |  | ☐ | Nút lịch chỉ thêm action kind=event trong JSON, không tạo sự kiện lịch |
+| A102 | Áp dụng kế hoạch AI gợi ý | features/sca/components/StrategyPlanBoard.tsx | lib/strategyPlan.ts suggestActionsFromFields | ⚠ | Gợi ý rule từ field; không kế hoạch AI của web |
+| A103 | Mở timeline | features/sca/components/StrategyPlanBoard.tsx |  | ☐ | Chưa mở timeline chiến lược |
+
+### Tab Quân sư
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A104 | Chọn mode (single, council, prep, after) | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx; lib/advisors.ts; lib/advisorAnalyze.ts | ⚠ | Mode/12 quân sư/5 bước gọi ai-chat rồi ghi fields; không API advisor/* |
+| A105 | Chọn 1 trong 12 quân sư (mặc định gia_hu) | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx; lib/advisors.ts; lib/advisorAnalyze.ts | ⚠ | Mode/12 quân sư/5 bước gọi ai-chat rồi ghi fields; không API advisor/* |
+| A106 | Phân tích 5 bước | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx; lib/advisors.ts; lib/advisorAnalyze.ts | ⚠ | Mode/12 quân sư/5 bước gọi ai-chat rồi ghi fields; không API advisor/* |
+| A107 | Thêm ghi chú riêng vào bước | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | Ghi chú bước và kế hoạch nằm trong fields |
+| A108 | Tạo kế hoạch | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | Ghi chú bước và kế hoạch nằm trong fields |
+| A109 | AI gợi ý quân sư | features/sca/components/advisor/AdvisorTab.tsx |  | ☐ | Chưa AI gợi ý quân sư |
+| A110 | Hội đồng 2–3 người (mặc định gia_hu + ton_quyen) | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | UI hội đồng; không POST advisor/council |
+| A111 | Kế hoạch hội đồng | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | UI hội đồng; không POST advisor/council |
+| A112 | Brief chuẩn bị gặp + copy | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | Brief chuẩn bị tự viết; không meeting-brief, không copy |
+| A113 | Ghi chú sau gặp (tuỳ chọn thêm thành dòng lịch sử) | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | Ghi chú sau gặp local; không API after |
+| A114 | Lưu kế hoạch | features/sca/components/advisor/AdvisorTab.tsx | lib/counselHistory.ts; components/tabs/CounselPane.tsx | ⚠ | Lịch sử trong fields; không sca_advisor_plans |
+| A115 | Mở danh sách/1 kế hoạch đã lưu | features/sca/components/advisor/AdvisorTab.tsx | lib/counselHistory.ts; components/tabs/CounselPane.tsx | ⚠ | Lịch sử trong fields; không sca_advisor_plans |
+| A116 | Xoá kế hoạch đã lưu | features/sca/components/advisor/AdvisorTab.tsx | lib/counselHistory.ts; components/tabs/CounselPane.tsx | ⚠ | Lịch sử trong fields; không sca_advisor_plans |
+
+### Tab Library
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A117 | Upload file (init → signed upload → create) | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Ghi URI local vào field library_doc; không init → signed upload → create |
+| A118 | Thêm link (đọc ngày đăng `pageDate`) | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Thêm link dạng text; không đọc pageDate |
+| A119 | Dán từ clipboard | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa dán từ clipboard |
+| A120 | Thêm ghi chú/bài viết | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Thêm/sửa ghi chú bằng dòng fields |
+| A121 | Sửa item | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Thêm/sửa ghi chú bằng dòng fields |
+| A122 | Tìm | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tìm và lọc loại library |
+| A123 | Lọc loại (file, image, link, article, note) | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tìm và lọc loại library |
+| A124 | Ghim | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa ghim / AI tóm tắt / dùng làm avatar |
+| A125 | AI tóm tắt | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa ghim / AI tóm tắt / dùng làm avatar |
+| A126 | Dùng làm avatar | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa ghim / AI tóm tắt / dùng làm avatar |
+| A127 | Mở (signed URL) | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Mở URI local; không signed URL |
+| A128 | Tải xuống | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tải xuống |
+| A129 | Xoá (confirm) | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Xoá dòng fields; không DELETE library |
+| A130 | Tìm người trên web (theo tên/số ĐT) | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tìm web / thêm kết quả / phân tích item đã tick |
+| A131 | Thêm kết quả web | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tìm web / thêm kết quả / phân tích item đã tick |
+| A132 | Tick item rồi phân tích → AnalysisReviewSheet | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa tìm web / thêm kết quả / phân tích item đã tick |
+| A133 | Thêm/sửa/xoá sự kiện đời | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | CRUD sự kiện đời trong fields |
+| A134 | Chấp nhận/từ chối đề xuất life_event | features/sca/components/LibraryTab.tsx |  | ☐ | Chưa chấp nhận/từ chối đề xuất life_event |
+
+### Trợ lý AI
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A135 | Mở nút nổi | features/sca/components/assistant/ScaAssistantHost.tsx | components/FloatingChatBot.tsx | ⚠ | Nút nổi tự chế; không ScaAssistantHost |
+| A136 | Gửi tin (POST assistant; 503 → fallback `detectIntent` rule-based) | features/sca/components/assistant/ScaAssistantHost.tsx | components/FloatingChatBot.tsx; lib/chatAi.ts; supabase/functions/ai-chat | ⚠ | Hỏi ai-chat + rule counsel; không POST assistant và 22 write tool |
+| A137 | Prompt mẫu | features/sca/components/assistant/ScaAssistantHost.tsx | components/FloatingChatBot.tsx | ⚠ | 3 prompt tự đặt, không prompt mẫu web |
+| A138 | Xác nhận ghi (ProposalCard) | features/sca/components/assistant/ScaAssistantHost.tsx | components/FloatingChatBot.tsx; lib/chatAi.ts | ⚠ | Proposal tự chế; không ProposalCard |
+| A139 | Từ chối ghi | features/sca/components/assistant/ScaAssistantHost.tsx | components/FloatingChatBot.tsx; lib/chatAi.ts | ⚠ | Proposal tự chế; không ProposalCard |
+| A140 | "Thêm vào Smart" (promote) | features/sca/components/assistant/ScaAssistantHost.tsx |  | ☐ | Chưa promote / đổi intent / chạy lại tìm |
+| A141 | Đổi intent (search/add/opportunity) | features/sca/components/assistant/ScaAssistantHost.tsx |  | ☐ | Chưa promote / đổi intent / chạy lại tìm |
+| A142 | Chạy lại/mở rộng tìm | features/sca/components/assistant/ScaAssistantHost.tsx |  | ☐ | Chưa promote / đổi intent / chạy lại tìm |
+| A143 | Lưu chat vào Ghi chú | features/sca/components/assistant/ScaAssistantHost.tsx |  | ☐ | Chưa lưu chat vào Ghi chú / mở Ghi chú |
+| A144 | Mở Ghi chú | features/sca/components/assistant/ScaAssistantHost.tsx |  | ☐ | Chưa lưu chat vào Ghi chú / mở Ghi chú |
+| A145 | Mở người từ kết quả | features/sca/components/assistant/ScaAssistantHost.tsx |  | ☐ | Chưa mở người từ kết quả trợ lý |
+
+### Tin nhắn
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A146 | Tải/mở phòng | features/sca/components/messages/ScaMessagesClient.tsx | app/(app)/messages.tsx; lib/api.ts; lib/smartMessages.ts | ⚠ | DM sca_threads theo dossier; không match số ĐT / sca_user_id_by_phone |
+| A147 | Bắt đầu DM với Smart contact có tài khoản (match số ĐT) | features/sca/components/messages/ScaMessagesClient.tsx | app/(app)/messages.tsx; lib/api.ts; lib/smartMessages.ts | ⚠ | DM sca_threads theo dossier; không match số ĐT / sca_user_id_by_phone |
+| A148 | Mở thread | features/sca/components/messages/ScaMessagesClient.tsx | app/(app)/messages.tsx; lib/api.ts; lib/smartMessages.ts | ⚠ | DM sca_threads theo dossier; không match số ĐT / sca_user_id_by_phone |
+| A149 | Gửi tin | features/sca/components/messages/ScaMessagesClient.tsx | app/(app)/messages.tsx; lib/api.ts; lib/smartMessages.ts | ⚠ | DM sca_threads theo dossier; không match số ĐT / sca_user_id_by_phone |
+| A150 | Nút "Nhắn tin" từ dossier/meeting (user-by-phone) | features/sca/components/messages/ScaMessagesClient.tsx |  | ☐ | Chưa nút Nhắn tin từ dossier/meeting qua user-by-phone |
+
+### Meeting prep
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A151 | Đặt lại | features/sca/components/meeting/MeetingPrepPanel.tsx | app/(app)/meetings.tsx | ⚠ | CRUD sca_meetings; không MeetingPrepPanel + lịch CRM |
+| A152 | Sửa cuộc gặp | features/sca/components/meeting/MeetingPrepPanel.tsx | app/(app)/meetings.tsx | ⚠ | CRUD sca_meetings; không MeetingPrepPanel + lịch CRM |
+| A153 | Xoá | features/sca/components/meeting/MeetingPrepPanel.tsx | app/(app)/meetings.tsx | ⚠ | CRUD sca_meetings; không MeetingPrepPanel + lịch CRM |
+| A154 | Chọn người | features/sca/components/meeting/MeetingPrepPanel.tsx | app/(app)/meetings.tsx | ⚠ | CRUD sca_meetings; không MeetingPrepPanel + lịch CRM |
+| A155 | Mở dossier | features/sca/components/meeting/MeetingPrepPanel.tsx | app/(app)/meetings.tsx | ⚠ | Mở /person/:id |
+| A156 | Nhắn tin | features/sca/components/meeting/MeetingPrepPanel.tsx |  | ☐ | Chưa nhắn tin / gọi từ meeting prep |
+| A157 | Gọi | features/sca/components/meeting/MeetingPrepPanel.tsx |  | ☐ | Chưa nhắn tin / gọi từ meeting prep |
+| A158 | Tạo AI brief | features/sca/components/meeting/MeetingPrepPanel.tsx | app/(app)/meetings.tsx; lib/chatAi.ts | ⚠ | Brief bằng askChatAi; không POST meeting-brief |
+| A159 | Copy brief | features/sca/components/meeting/MeetingPrepPanel.tsx |  | ☐ | Chưa copy brief |
+
+### Settings
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| A160 | Đổi ngôn ngữ SCA (7 ngôn ngữ, dịch thiếu qua i18n) | features/sca/i18n/ScaLanguageSettings.tsx | app/(app)/settings.tsx | ⚠ | Chỉ vi/en. Web: 7 ngôn ngữ + dịch nền qua i18n |
+
+## B — Màn hình / tab / sheet
+
+8 màn (U1–U8) + 8 tab (U9–U16) + 22 sheet (U17–U38).
+
+| ID | Mục | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| U1 | S1 People list | features/sca/components/PeopleList.tsx | app/(app)/smart.tsx; components/PeopleList.tsx; components/PeopleDesktop.tsx | ⚠ | List tự chế, không PeopleList web |
+| U2 | S2 Form người mới | features/sca/components/ManualForm.tsx | app/add.tsx | ⚠ | Form rút gọn |
+| U3 | S3 Saved dossier | features/sca/components/SavedDossier.tsx | app/person/[id].tsx | ⚠ | Dossier 8 tab tự chế |
+| U4 | S4 Trợ lý AI | features/sca/components/assistant/ScaAssistantHost.tsx | components/FloatingChatBot.tsx; app/chat-ai.tsx | ⚠ | Chat nổi + màn chat-ai, không trợ lý SCA |
+| U5 | S5 Danh sách tin nhắn | features/sca/components/messages/ScaMessagesClient.tsx | app/(app)/messages.tsx | ⚠ | List và thread gộp một màn |
+| U6 | S6 Thread tin nhắn | features/sca/components/messages/ScaMessageThread.tsx | app/(app)/messages.tsx | ⚠ | Thread trong cùng màn messages |
+| U7 | S7 Meeting prep | features/sca/components/meeting/MeetingPrepPanel.tsx | app/(app)/meetings.tsx | ⚠ | Màn cuộc hẹn riêng, không MeetingPrepPanel |
+| U8 | S8 Cài đặt ngôn ngữ | features/sca/i18n/ScaLanguageSettings.tsx | app/(app)/settings.tsx | ⚠ | 2 ngôn ngữ |
+| U9 | Tab profile | features/sca/components/ProfileTab.tsx | components/tabs/ProfilePane.tsx | ⚠ | Lưu trong fields[] của dossier; web dùng bảng/API riêng |
+| U10 | Tab personality | features/sca/components/PsychInbox.tsx | components/tabs/PersonalityPane.tsx | ⚠ | Chỉ đọc, không inbox đề xuất |
+| U11 | Tab motive | features/sca/components/MotiveNeedsPyramid.tsx | components/tabs/MotivePane.tsx | ⚠ | Tháp tự viết |
+| U12 | Tab relations | features/sca/components/inline/InlinePowerMap.tsx | components/tabs/RelationsPane.tsx; app/power-map.tsx | ⚠ | Không power map 8 slot |
+| U13 | Tab history | features/sca/components/HistoryPane.tsx | components/tabs/HistoryPane.tsx | ⚠ | Lưu trong fields[] của dossier; web dùng bảng/API riêng |
+| U14 | Tab strategy | features/sca/components/StrategyPlanBoard.tsx | components/tabs/StrategyPane.tsx | ⚠ | JSON trong field strategy |
+| U15 | Tab counsel (Quân sư) | features/sca/components/advisor/AdvisorTab.tsx | components/tabs/CounselPane.tsx | ⚠ | Không sca_advisor_plans |
+| U16 | Tab library | features/sca/components/LibraryTab.tsx | components/tabs/LibraryPane.tsx | ⚠ | Lưu trong fields[] của dossier; web dùng bảng/API riêng |
+| U17 | Sheet Smart Input | features/sca/components/SmartInputCard.tsx | app/smart-input.tsx | ⚠ | Full screen, không sheet |
+| U18 | Sheet Quick Add | features/sca/components/ScaQuickAddSheet.tsx |  | ☐ | Chưa có |
+| U19 | PersonContextMenu | features/sca/components/PersonContextMenu.tsx | components/ActionSheet.tsx | ⚠ | ActionSheet thiếu mục |
+| U20 | ShareContactSheet | features/sca/components/ShareContactSheet.tsx |  | ☐ | Chưa có |
+| U21 | ContactsTransfer | features/sca/components/ContactsTransfer.tsx |  | ☐ | Chưa có |
+| U22 | AnalyzeChoiceSheet | features/sca/components/AnalyzeChoiceSheet.tsx | components/AnalysisScopeSheet.tsx | ⚠ | Khác 3 lựa chọn web |
+| U23 | AnalysisReviewSheet | features/sca/components/AnalysisReviewSheet.tsx |  | ☐ | Chưa có |
+| U24 | PortraitPicker | features/sca/components/PortraitPicker.tsx | components/PortraitStrip.tsx | ⚠ | Chưa picker self/ai/confirmed |
+| U25 | RelationMilestoneSheet | features/sca/components/RelationMilestoneSheet.tsx |  | ☐ | Chưa có |
+| U26 | LibraryAddSheet | features/sca/components/LibraryAddSheet.tsx |  | ☐ | Chưa có |
+| U27 | LibraryEditSheet | features/sca/components/LibraryEditSheet.tsx |  | ☐ | Chưa có |
+| U28 | LibraryWebSheet | features/sca/components/LibraryWebSheet.tsx |  | ☐ | Chưa có |
+| U29 | PowerSlotPanel/PowerSlotEditor | features/sca/components/PowerSlotPanel.tsx |  | ☐ | Chưa có |
+| U30 | PowerPersonPicker | features/sca/components/PowerPersonPicker.tsx |  | ☐ | Chưa có |
+| U31 | PowerAddRelation | features/sca/components/PowerAddRelation.tsx |  | ☐ | Chưa có |
+| U32 | PowerMergeSheet | features/sca/components/PowerMergeSheet.tsx |  | ☐ | Chưa có |
+| U33 | PowerAiCleanupSheet | features/sca/components/PowerAiCleanupSheet.tsx |  | ☐ | Chưa có |
+| U34 | PromoteMention | features/sca/components/PromoteMention.tsx |  | ☐ | Chưa có |
+| U35 | PowerSlotHoverCard | features/sca/components/PowerSlotHoverCard.tsx |  | ☐ | Chưa có |
+| U36 | AdvisorHistorySheet | features/sca/components/advisor/AdvisorHistorySheet.tsx | components/tabs/CounselPane.tsx | ⚠ | Modal lịch sử trong fields |
+| U37 | AdvisorPicker | features/sca/components/advisor/AdvisorPicker.tsx | components/advisor/AdvisorPickerSheet.tsx | ⚠ | Picker tự chế |
+| U38 | ScaCalendarEventLauncher | features/smart-contact-ai/components/interactions/ScaCalendarEventLauncher.tsx |  | ☐ | Chưa có |
+
+## C — smart-contact-ai
+
+Nguồn đã đọc: `app/(shell)/smart-contact/**/page.tsx` (14 page), client trong `features/smart-contact-ai/components/`, `app/api/smart-contact-ai/**/route.ts` (66 file route), migration `supabase/migrations/*sca*` và scan cache.
+`/smart-contact/messages` dùng lại `ScaMessagesClient` (đã nằm ở A146–A150). `/relationships` chỉ redirect sang relationship-map.
+
+| ID | Hành động | File web | File mobile | Trạng thái | Ghi chú |
+|---|---|---|---|---|---|
+| C-1 | Redirect /smart-contact → /smart-contact/dashboard | app/(shell)/smart-contact/page.tsx |  | ☐ | Chưa route redirect |
+| C-2 | Dashboard: KPI tổng / mới 7 ngày / thiếu SĐT, bấm mở contacts đã lọc | features/smart-contact-ai/components/dashboard/ScaDashboardClient.tsx | app/(app)/dashboard.tsx | ⚠ | KPI đếm dossier stage; thiếu lọc hasPhone/updatedSince của directory |
+| C-3 | Dashboard: follow-up, sinh nhật, liên hệ cũ; bấm mở drawer | features/smart-contact-ai/components/dashboard/DashTodaySection.tsx |  | ☐ | Chưa follow-up / birthday / stale |
+| C-4 | Dashboard: facet giới tính, công ty, nguồn → contacts | features/smart-contact-ai/components/dashboard/DirectoryBreakdownGrid.tsx |  | ☐ | Chưa facets |
+| C-5 | Dashboard: mở review trùng | features/smart-contact-ai/components/directory/DuplicateReviewModal.tsx | components/DuplicateReviewSheet.tsx | ⚠ | Sheet trùng nằm ở Sources, so khớp local, không suggestions API |
+| C-6 | Contacts: tìm, sort, facet, chip all/smart | features/smart-contact-ai/components/directory/ScaDirectoryClient.tsx | app/(app)/sources.tsx | ⚠ | Sources lọc dossier stage=source/smart; không sca_directory |
+| C-7 | Contacts: list/grid, chọn cột, kéo độ rộng cột | features/smart-contact-ai/components/directory/DirectoryHeader.tsx |  | ☐ | Chưa bảng cột directory |
+| C-8 | Contacts: thêm tay, drawer chi tiết, sửa inline | features/smart-contact-ai/components/directory/ContactDetailDrawer.tsx | app/add.tsx; app/source-contact/[id].tsx | ⚠ | Form/card dossier, không drawer directory |
+| C-9 | Contacts: gắn sao | features/smart-contact-ai/components/directory/ScaDirectoryClient.tsx | lib/api.ts | ⚠ | Sao trên dossier, không overlay directory |
+| C-10 | Contacts: promote lên Smart (evaluatePromoteRow, ≤50) | features/smart-contact-ai/lib/promoteToSmart.ts | components/ConvertToSmartSheet.tsx | ⚠ | Đổi stage trên sca_dossiers; web dùng sca_smart_profiles + promote/demote API |
+| C-11 | Contacts: chọn nhiều rồi xoá; xoá theo nguồn | features/smart-contact-ai/hooks/useScaDirectoryBulkActions.ts | app/(app)/sources.tsx | ⚠ | Chọn nhiều chỉ để promote; chưa bulk-delete |
+| C-12 | Contacts: import Excel/VCF và Google từ directory | features/smart-contact-ai/components/directory/DirectoryImportModals.tsx | app/source-import.tsx; app/source-google.tsx | ⚠ | Import CSV/Google tự chế; không batch preview/commit web |
+| C-13 | Contacts: export xlsx/csv/vcf/pdf/png | features/smart-contact-ai/lib/exportDirectory.ts |  | ☐ | Chưa export directory |
+| C-14 | Contacts: quét trùng, gộp / bỏ qua / resolve | features/smart-contact-ai/hooks/useScaDuplicates.ts | components/DuplicateReviewSheet.tsx; lib/duplicates.ts | ⚠ | So khớp local; không duplicates merge/ignore/resolve |
+| C-15 | Contacts: nhóm — tạo, sửa, xoá, thêm thành viên, nhóm từ AI | features/smart-contact-ai/hooks/useScaGroups.ts |  | ☐ | Chưa groups |
+| C-16 | Contacts: ghi chú, quan hệ, lịch sử tương tác trên drawer | features/smart-contact-ai/components/directory/ContactHistoryModal.tsx |  | ☐ | Chưa contact notes / interactions trên directory |
+| C-17 | Contacts: ảnh đại diện | app/api/smart-contact-ai/contacts/[source]/[ref]/avatar/route.ts |  | ☐ | Chưa avatar directory |
+| C-18 | Contacts: chia sẻ contact directory | app/api/smart-contact-ai/contacts/[source]/[ref]/share/route.ts |  | ☐ | Chưa share directory |
+| C-19 | Contacts: overlay + tags cá nhân | app/api/smart-contact-ai/contacts/[source]/[ref]/overlay/route.ts |  | ☐ | Chưa overlay/tags |
+| C-20 | Chat: danh sách session, đổi tên, xoá | features/smart-contact-ai/components/chat/ScaChatClient.tsx | app/chat-ai.tsx | ⚠ | Chat một lượt; không sca_chat_sessions |
+| C-21 | Chat: gửi tin, đính kèm, ProposalCard | features/smart-contact-ai/components/chat/ProposalCard.tsx | components/FloatingChatBot.tsx | ⚠ | Proposal tự chế, không agent chat web |
+| C-22 | Scan danh thiếp: chụp/chọn ảnh, confirm, mở contact | features/smart-contact-ai/components/scan-card/ScanCardClient.tsx | app/source-scan.tsx | ⚠ | Scan tự chế, không scan/card + confirm |
+| C-23 | Scan tài liệu: tab scan và tab của tôi, confirm lưu | features/smart-contact-ai/components/scan-document/ScanDocumentClient.tsx |  | ☐ | Chưa scan-document |
+| C-24 | Storage: dung lượng, danh sách file, xoá, mở | features/smart-contact-ai/components/storage/StorageClient.tsx |  | ☐ | Chưa màn storage |
+| C-25 | Integrations: nối / đồng bộ / ngắt Google nhiều tài khoản | features/smart-contact-ai/components/integrations/IntegrationsClient.tsx | app/source-google.tsx; app/source-integrations.tsx | ⚠ | Google tự chế; không OAuth start/callback/sync web |
+| C-26 | Integrations: preview file, commit, lịch sử batch | features/smart-contact-ai/components/integrations/ImportHistoryList.tsx | app/source-import.tsx | ⚠ | Không import preview/commit/batch |
+| C-27 | Interactions: lịch + MeetingPrepPanel, chọn người, sửa/xoá event | features/smart-contact-ai/components/interactions/InteractionsClient.tsx | app/(app)/meetings.tsx | ⚠ | sca_meetings; không lịch CRM và MeetingPrepPanel |
+| C-28 | Notes: tạo, sửa, xoá | features/smart-contact-ai/components/notes/ScaNotesClient.tsx | app/source-notes.tsx | ⚠ | Ghi chú title/body; không content/sync/convert web |
+| C-29 | Notes: extract AI và convert thành contact | features/smart-contact-ai/components/notes/NoteConvertModal.tsx |  | ☐ | Chưa extract/convert |
+| C-30 | Relationship map: graph hoặc list, phân tích mạng, follow-up | features/smart-contact-ai/components/relationship-map/SmartNetworkMap.tsx | app/power-map.tsx | ⚠ | SVG quanh 1 dossier; không graph quan hệ directory |
+| C-31 | Relationship map: power map 1 người (InlinePowerMap) | features/smart-contact-ai/components/relationship-map/PersonPowerMapView.tsx | app/power-map.tsx | ⚠ | Không InlinePowerMap 8 slot |
+| C-32 | Relationship map: CRUD quan hệ, layout, list, path, tier draft, relation-check | features/smart-contact-ai/components/relationships/RelationshipsClient.tsx |  | ☐ | Chưa relations API |
+| C-33 | Redirect /relationships → /relationship-map?tab=relations | app/(shell)/smart-contact/relationships/page.tsx |  | ☐ | Chưa redirect |
+| C-34 | Settings: ScaLanguageSettings 7 ngôn ngữ | features/smart-contact-ai/components/settings/SettingsClient.tsx | app/(app)/settings.tsx | ⚠ | Chỉ vi/en; không dịch nền |
+| C-35 | Messages: ScaMessagesClient nhúng trong smart-contact | app/(shell)/smart-contact/messages/page.tsx | app/(app)/messages.tsx | ⚠ | Cùng lệch với A146–A150 |
+| C-36 | API GET dashboard | app/api/smart-contact-ai/dashboard/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-37 | API GET directory | app/api/smart-contact-ai/directory/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-38 | API GET directory/facets | app/api/smart-contact-ai/directory/facets/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-39 | API POST directory/export | app/api/smart-contact-ai/directory/export/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-40 | API POST contacts | app/api/smart-contact-ai/contacts/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-41 | API GET/PATCH/DELETE contacts/[source]/[ref] | app/api/smart-contact-ai/contacts/[source]/[ref]/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-42 | API POST contacts/[source]/[ref]/avatar | app/api/smart-contact-ai/contacts/[source]/[ref]/avatar/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-43 | API GET/POST contacts/[source]/[ref]/notes | app/api/smart-contact-ai/contacts/[source]/[ref]/notes/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-44 | API PATCH/DELETE contacts/[source]/[ref]/notes/[id] | app/api/smart-contact-ai/contacts/[source]/[ref]/notes/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-45 | API PUT contacts/[source]/[ref]/overlay | app/api/smart-contact-ai/contacts/[source]/[ref]/overlay/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-46 | API POST contacts/[source]/[ref]/share | app/api/smart-contact-ai/contacts/[source]/[ref]/share/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-47 | API POST contacts/bulk-delete | app/api/smart-contact-ai/contacts/bulk-delete/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-48 | API POST contacts/delete-by-source | app/api/smart-contact-ai/contacts/delete-by-source/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-49 | API GET duplicates | app/api/smart-contact-ai/duplicates/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-50 | API POST duplicates/merge | app/api/smart-contact-ai/duplicates/merge/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-51 | API POST duplicates/ignore | app/api/smart-contact-ai/duplicates/ignore/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-52 | API POST duplicates/resolve | app/api/smart-contact-ai/duplicates/resolve/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-53 | API GET/POST groups | app/api/smart-contact-ai/groups/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-54 | API PATCH/DELETE groups/[id] | app/api/smart-contact-ai/groups/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-55 | API POST groups/[id]/members | app/api/smart-contact-ai/groups/[id]/members/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-56 | API POST groups/from-ai | app/api/smart-contact-ai/groups/from-ai/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-57 | API GET/POST tags | app/api/smart-contact-ai/tags/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-58 | API GET/POST/PATCH/DELETE relations | app/api/smart-contact-ai/relations/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-59 | API GET/PUT/DELETE relations/layout | app/api/smart-contact-ai/relations/layout/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-60 | API GET/POST/PATCH/DELETE relations/lists | app/api/smart-contact-ai/relations/lists/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-61 | API GET/POST/PATCH/DELETE relations/tier-drafts | app/api/smart-contact-ai/relations/tier-drafts/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-62 | API POST relations/path | app/api/smart-contact-ai/relations/path/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-63 | API POST relation-check | app/api/smart-contact-ai/relation-check/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-64 | API POST relation-check/confirm | app/api/smart-contact-ai/relation-check/confirm/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-65 | API GET/POST network-analysis | app/api/smart-contact-ai/network-analysis/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-66 | API GET smart-people | app/api/smart-contact-ai/smart-people/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-67 | API GET/POST interactions | app/api/smart-contact-ai/interactions/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-68 | API DELETE interactions/[id] | app/api/smart-contact-ai/interactions/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-69 | API GET/POST/PATCH follow-ups | app/api/smart-contact-ai/follow-ups/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-70 | API GET/POST notes | app/api/smart-contact-ai/notes/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-71 | API GET/PATCH/DELETE notes/[id] | app/api/smart-contact-ai/notes/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-72 | API POST notes/[id]/extract | app/api/smart-contact-ai/notes/[id]/extract/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-73 | API POST notes/[id]/convert | app/api/smart-contact-ai/notes/[id]/convert/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-74 | API POST chat | app/api/smart-contact-ai/chat/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-75 | API GET/POST chat/sessions | app/api/smart-contact-ai/chat/sessions/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-76 | API GET/PATCH/DELETE chat/sessions/[id] | app/api/smart-contact-ai/chat/sessions/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-77 | API POST agent/execute | app/api/smart-contact-ai/agent/execute/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-78 | API POST scan/card | app/api/smart-contact-ai/scan/card/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-79 | API POST scan/card/confirm | app/api/smart-contact-ai/scan/card/confirm/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-80 | API POST scan/document | app/api/smart-contact-ai/scan/document/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-81 | API POST scan/document/confirm | app/api/smart-contact-ai/scan/document/confirm/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-82 | API GET scan/document/mine | app/api/smart-contact-ai/scan/document/mine/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-83 | API GET integrations | app/api/smart-contact-ai/integrations/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-84 | API GET integrations/google/start | app/api/smart-contact-ai/integrations/google/start/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-85 | API GET integrations/google/callback | app/api/smart-contact-ai/integrations/google/callback/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-86 | API POST integrations/google/sync | app/api/smart-contact-ai/integrations/google/sync/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-87 | API DELETE integrations/google | app/api/smart-contact-ai/integrations/google/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-88 | API GET/POST integrations/import | app/api/smart-contact-ai/integrations/import/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-89 | API POST integrations/import/preview | app/api/smart-contact-ai/integrations/import/preview/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-90 | API POST integrations/import/commit | app/api/smart-contact-ai/integrations/import/commit/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-91 | API GET storage/summary | app/api/smart-contact-ai/storage/summary/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-92 | API GET storage/files | app/api/smart-contact-ai/storage/files/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-93 | API DELETE storage/files/[id] | app/api/smart-contact-ai/storage/files/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-94 | API GET files/[id]/url | app/api/smart-contact-ai/files/[id]/url/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-95 | API GET files/[id]/raw | app/api/smart-contact-ai/files/[id]/raw/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-96 | API DELETE files/[id] | app/api/smart-contact-ai/files/[id]/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-97 | API GET/PATCH settings | app/api/smart-contact-ai/settings/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-98 | API GET settings/usage | app/api/smart-contact-ai/settings/usage/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-99 | API GET settings/export | app/api/smart-contact-ai/settings/export/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-100 | API POST settings/purge | app/api/smart-contact-ai/settings/purge/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-101 | API GET status | app/api/smart-contact-ai/status/route.ts |  | ☐ | Chưa handler trên sca-api |
+| C-102 | Schema view sca_directory | supabase/migrations/20260816220000_sca_contacts_visibility_files.sql |  | ☐ | MOB không có view; danh bạ là sca_dossiers.stage |
+| C-103 | Schema sca_duplicate_suggestions | supabase/migrations/20260816220100_sca_normalize_and_duplicates.sql | lib/duplicates.ts | ⚠ | Chưa có bảng; trùng tính trên client |
+| C-104 | Schema dismiss cặp trùng | supabase/migrations/20260824174400_sca_duplicates_dismiss_stale.sql |  | ☐ | Chưa dismiss |
+| C-105 | Schema sca_chat_sessions + sca_chat_messages | supabase/migrations/20260816220300_sca_chat_sessions.sql |  | ☐ | Chat AI web. MOB dùng sca_threads/sca_messages cho DM |
+| C-106 | Schema sca_interactions | supabase/migrations/20260817010000_sca_interactions_follow_ups.sql |  | ☐ | Chưa bảng; MOB có sca_meetings khác schema |
+| C-107 | Schema sca_follow_ups | supabase/migrations/20260817010000_sca_interactions_follow_ups.sql |  | ☐ | Chưa bảng |
+| C-108 | Schema sca_integrations | supabase/migrations/20260817010100_sca_integrations.sql |  | ☐ | Chưa bảng |
+| C-109 | Schema sca_import_batches | supabase/migrations/20260817010100_sca_integrations.sql |  | ☐ | Chưa bảng |
+| C-110 | Schema sca_contact_groups + members | supabase/migrations/20260819161200_sca_contact_directory_fields.sql |  | ☐ | Chưa bảng |
+| C-111 | Schema sca_relations, layout, lists, tier drafts | supabase/migrations/20260816220200_sca_relations_graph.sql |  | ☐ | Quan hệ nằm trong fields dossier |
+| C-112 | Schema sca_contact_files | supabase/migrations/20260816220000_sca_contacts_visibility_files.sql |  | ☐ | File library ghi URI vào fields |
+| C-113 | Schema sca_notes | supabase/migrations/20261421140000_sca_notes.sql | supabase/migrations/20261203120000_sca_source_hub.sql | ⚠ | MOB: title/body. Web: content, sync_status, ai_draft, convert |
+| C-114 | Schema sca_user_settings | supabase/migrations/20260817010200_sca_user_settings.sql | supabase/migrations/20261203090000_sca_module_tables.sql | ⚠ | Có language + reminders. Thiếu birthday_reminders, default_view; ngôn ngữ chưa 7 mã |
+| C-115 | Schema Google accounts | supabase/migrations/20260819085102_sca_google_multi_account.sql | supabase/migrations/20261203120000_sca_source_hub.sql | ⚠ | sca_google_accounts lưu token thô; không cùng cơ chế web |
+| C-116 | Schema RPC directory facets / dashboard / match contacts | supabase/migrations/20260817010400_sca_dashboard_rpcs.sql |  | ☐ | Dashboard MOB đếm bảng dossier |
+| C-117 | Schema network_card_scan_cache + logs | supabase/migrations/20260708210000_network_card_scan_cache.sql |  | ☐ | Chưa bảng scan cache |
+
