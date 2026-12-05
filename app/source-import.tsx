@@ -16,6 +16,7 @@ import {
   type CsvPreview,
   type ImportFieldKey,
 } from "../lib/sourceHub";
+import { importSummary } from "../lib/sca/sources";
 import { t } from "../lib/strings";
 import { color } from "../lib/theme";
 
@@ -53,8 +54,8 @@ export default function SourceImportScreen() {
       if (!csvText || !map) throw new Error("Chưa map cột.");
       return importCsvWithMap(csvText, map, picked.name);
     },
-    onSuccess: async (count) => {
-      setResult(`Đã nhập ${count} Contact Source từ ${picked?.name ?? "file"}.`);
+    onSuccess: async (outcome) => {
+      setResult(importSummary(outcome, picked?.name ?? "file"));
       setProgress(null);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["sca", "sources"] }),

@@ -35,7 +35,14 @@ export default function SourceGoogleScreen() {
   const sync = useMutation({
     mutationFn: (id?: string) => syncGoogleAccount(id),
     onSuccess: async (result) => {
-      setStatus(`Đã quét ${result.scanned} liên hệ Google, nhập mới ${result.imported}.`);
+      setStatus(
+        [
+          `Đã quét ${result.scanned} liên hệ Google, nhập mới ${result.imported}.`,
+          result.duplicates ? `Bỏ qua ${result.duplicates} người đã có trong Danh bạ (trùng SĐT, email hoặc tên).` : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
       await Promise.all([refreshSources(), qc.invalidateQueries({ queryKey: GOOGLE_KEY })]);
     },
     onError: (err) => setStatus(googleErrorText(err)),

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { decryptSecret, encryptSecret } from "../../_shared/crypto.ts";
 import { fromSca } from "./untyped.ts";
+import { contactIndexAdd, contactIndexHas, loadContactIndex } from "./contactDedupe.ts";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
@@ -28,14 +29,6 @@ const SCOPES = ["https://www.googleapis.com/auth/contacts.readonly", "openid", "
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 5;
 const INSERT_CHUNK = 500;
-
-/** Same person from the same Google account: name + phone digits + email, case-insensitive. */
-export function googleContactKey(row: { full_name?: string | null; phone?: string | null; email?: string | null }): string {
-  const name = (row.full_name ?? "").trim().toLowerCase();
-  const phone = (row.phone ?? "").replace(/\D/g, "");
-  const email = (row.email ?? "").trim().toLowerCase();
-  return `${name}|${phone}|${email}`;
-}
 
 type GoogleRow = {
   id: string;
@@ -177,7 +170,7 @@ export async function syncGoogleContacts(
   client: SupabaseClient,
   ownerId: string,
   integrationId?: string,
-): Promise<{ imported: number; scanned: number }> {
+): Promise<{ imported: number; scanned: number; duplicates: number }> {
   let query = fromSca(client, "sca_integrations")
     .select("id, google_sub, google_email, access_token_ciphertext, refresh_token_ciphertext, token_expires_at, sync_token")
     .eq("owner_id", ownerId)
@@ -190,24 +183,12 @@ export async function syncGoogleContacts(
   if (accounts.length === 0) throw new Error("Chưa kết nối Google Contacts");
   let imported = 0;
   let scanned = 0;
+  let duplicates = 0;
   for (const account of accounts) {
     const token = await accessToken(client, ownerId, account);
     // Everyone this account already brought in, so a re-sync adds only new people.
-    const seen = new Set<string>();
-    for (let from = 0; ; from += 1000) {
-      // The API returns at most 1000 rows per read, so read in pages.
-      const existing = await fromSca(client, "sca_contacts")
-        .select("full_name, phone, email")
-        .eq("owner_id", ownerId)
-        .eq("source_kind", "google")
-        .eq("source_account", account.google_email)
-        .order("id", { ascending: true })
-        .range(from, from + 999);
-      if (existing.error) throw new Error(existing.error.message);
-      const rows = (existing.data ?? []) as Array<{ full_name: string; phone: string | null; email: string | null }>;
-      rows.forEach((row) => seen.add(googleContactKey(row)));
-      if (rows.length < 1000) break;
-    }
+    // Anyone already in Contact Source (from any source) is skipped and counted, not added again.
+    const index = await loadContactIndex(client, ownerId);
     const payload: Record<string, unknown>[] = [];
     let pageToken = "";
     for (let page = 0; page < MAX_PAGES; page += 1) {
@@ -238,9 +219,11 @@ export async function syncGoogleContacts(
           source_kind: "google",
           source_account: account.google_email,
         };
-        const key = googleContactKey(row);
-        if (seen.has(key)) continue;
-        seen.add(key);
+        if (contactIndexHas(index, row)) {
+          duplicates += 1;
+          continue;
+        }
+        contactIndexAdd(index, row);
         payload.push(row);
       }
       pageToken = body.nextPageToken ?? "";
@@ -253,11 +236,11 @@ export async function syncGoogleContacts(
       imported += chunk.length;
     }
     await fromSca(client, "sca_integrations")
-      .update({ last_synced_at: new Date().toISOString(), contacts_count: seen.size } as never)
+      .update({ last_synced_at: new Date().toISOString(), contacts_count: imported } as never)
       .eq("id", account.id)
       .eq("owner_id", ownerId);
   }
-  return { imported, scanned };
+  return { imported, scanned, duplicates };
 }
 
 export async function listGoogleConnections(client: SupabaseClient, ownerId: string) {

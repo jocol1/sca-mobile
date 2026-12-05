@@ -181,19 +181,34 @@ export type ImportContact = {
   city?: string;
 };
 
+/** Most rows one import takes (same cap as the server). */
+export const IMPORT_MAX_ROWS = 5000;
+
+export type ImportResult = { imported: number; failed: number; duplicates: number };
+
 export async function importSources(input: {
   fileName: string;
   kind: "csv" | "vcf" | "xlsx";
   contacts: ImportContact[];
-}): Promise<{ imported: number; failed: number }> {
+}): Promise<ImportResult> {
   const contacts = input.contacts.filter((row) => row.full_name.trim());
   if (!contacts.length) throw new Error("Không có dòng nào có họ tên để nhập.");
-  if (contacts.length > 1000) throw new Error("Mỗi lần nhập tối đa 1000 dòng.");
+  if (contacts.length > IMPORT_MAX_ROWS) {
+    throw new Error(`File có ${contacts.length} dòng. Mỗi lần nhập tối đa ${IMPORT_MAX_ROWS} dòng, hãy tách file.`);
+  }
   const body = (await scaFetch("/api/smart-contact-ai/integrations/import", {
     method: "POST",
     body: JSON.stringify({ ...input, contacts }),
-  })) as { imported?: number; failed?: number };
-  return { imported: Number(body.imported ?? 0), failed: Number(body.failed ?? 0) };
+  })) as { imported?: number; failed?: number; duplicates?: number };
+  return { imported: Number(body.imported ?? 0), failed: Number(body.failed ?? 0), duplicates: Number(body.duplicates ?? 0) };
+}
+
+/** "Đã nhập 120 liên hệ. Bỏ qua 15 người đã có (trùng SĐT, email hoặc tên)." */
+export function importSummary(result: ImportResult, from?: string): string {
+  const parts = [`Đã nhập ${result.imported} liên hệ${from ? ` từ ${from}` : ""}.`];
+  if (result.duplicates) parts.push(`Bỏ qua ${result.duplicates} người đã có (trùng SĐT, email hoặc tên).`);
+  if (result.failed) parts.push(`${result.failed} dòng lỗi hoặc thiếu họ tên.`);
+  return parts.join(" ");
 }
 
 /** Shape the list row widgets expect (`ContactListRow`, `dossierMatchesQuery`). */

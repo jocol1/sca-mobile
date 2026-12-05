@@ -12,7 +12,7 @@ import {
 } from "./csvImport";
 import { GOOGLE_CONTACTS_REDIRECT } from "./oauth";
 import { scaFetch } from "./sca/http";
-import { createSource, importSources, type ImportContact, type SourceEditKey } from "./sca/sources";
+import { createSource, importSources, type ImportContact, type ImportResult, type SourceEditKey } from "./sca/sources";
 import type { ScaDraftField, ScaSavedField } from "./types";
 
 export { IMPORT_FIELD_LABELS, parseCsvPreview };
@@ -190,12 +190,12 @@ export async function connectGoogleAccount(): Promise<string | null> {
   return saved.email ?? "Google";
 }
 
-export async function syncGoogleAccount(id?: string): Promise<{ imported: number; scanned: number }> {
+export async function syncGoogleAccount(id?: string): Promise<{ imported: number; scanned: number; duplicates: number }> {
   const body = (await scaFetch("/api/smart-contact-ai/integrations/google/sync", {
     method: "POST",
     body: JSON.stringify(id ? { id } : {}),
-  })) as { imported?: number; scanned?: number };
-  return { imported: Number(body.imported ?? 0), scanned: Number(body.scanned ?? 0) };
+  })) as { imported?: number; scanned?: number; duplicates?: number };
+  return { imported: Number(body.imported ?? 0), scanned: Number(body.scanned ?? 0), duplicates: Number(body.duplicates ?? 0) };
 }
 
 export async function deleteGoogleAccount(id: string): Promise<void> {
@@ -275,8 +275,8 @@ export function contactsFromVcf(text: string): ImportContact[] {
     });
 }
 
-/** VCF hoặc file không cần map cột: nhập thẳng. Trả số dòng đã nhập. */
-export async function importContactsFile(uri: string, fileName: string): Promise<number> {
+/** VCF hoặc file không cần map cột: nhập thẳng. Trả số đã nhập / trùng / lỗi. */
+export async function importContactsFile(uri: string, fileName: string): Promise<ImportResult> {
   const kind = kindOf(fileName || uri);
   const { File } = await import("expo-file-system");
   let contacts: ImportContact[];
@@ -285,15 +285,13 @@ export async function importContactsFile(uri: string, fileName: string): Promise
     const csv = kind === "xlsx" ? await excelToCsv(uri) : await new File(uri).text();
     contacts = contactsFromCsv(csv, parseCsvPreview(csv).suggested);
   }
-  const result = await importSources({ fileName: fileName || "contacts", kind, contacts });
-  return result.imported;
+  return importSources({ fileName: fileName || "contacts", kind, contacts });
 }
 
 export async function importCsvWithMap(
   text: string,
   map: Record<Exclude<ImportFieldKey, "skip">, number>,
   fileName: string,
-): Promise<number> {
-  const result = await importSources({ fileName: fileName || "contacts.csv", kind: kindOf(fileName), contacts: contactsFromCsv(text, map) });
-  return result.imported;
+): Promise<ImportResult> {
+  return importSources({ fileName: fileName || "contacts.csv", kind: kindOf(fileName), contacts: contactsFromCsv(text, map) });
 }
