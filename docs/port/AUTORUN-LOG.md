@@ -206,3 +206,4 @@ Màn cũ gọi cột `stage` / bảng `sca_threads` không còn. Đã làm:
 ## 2026-12-05 — Deploy sca-api cho Google Contacts
 - Chủ dự án tự thêm secret `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` trên Supabase và redirect URI `.../functions/v1/sca-api/sai/integrations/google/callback` trên Google Cloud.
 - Deploy `sca-api` (giữ `--no-verify-jwt`; app tự kiểm token). Kiểm tra: callback không tham số → 400, start không token → 401, "Kết nối Google" trả link accounts.google.com.
+- 2026-12-05 (lần 2): deploy lại `sca-api` — đồng bộ Google đọc hết trang (tối đa 5000), import tối đa 5000 dòng/lần, cả hai bỏ qua người trùng (SĐT/email/tên+công ty) và trả `duplicates`; lỗi People API báo rõ lý do. Kiểm tra: route công khai 400, route cần đăng nhập 401, Danh bạ trên web tải 200.
