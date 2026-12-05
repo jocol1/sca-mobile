@@ -12,14 +12,14 @@ import { t } from "./strings";
 
 export type { ModuleRoute };
 
-const LABELS: Record<ModuleRoute, string> = {
-  dashboard: t.navDashboard,
-  sources: t.navSources,
-  smart: t.navSmart,
-  meetings: t.navMeetings,
-  messages: t.navMessages,
-  settings: t.navSettings,
-};
+const LABEL_KEYS = {
+  dashboard: "navDashboard",
+  sources: "navSources",
+  smart: "navSmart",
+  meetings: "navMeetings",
+  messages: "navMessages",
+  settings: "navSettings",
+} as const satisfies Record<ModuleRoute, keyof typeof t>;
 
 const ICONS: Record<ModuleRoute, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -38,6 +38,9 @@ export const MODULE_NAV: {
 }[] = MODULE_ROUTE_KEYS.map((key) => ({
   key,
   href: `/(app)/${key}`,
-  label: LABELS[key],
+  // Read on each render, so the tab names follow the app language.
+  get label() {
+    return t[LABEL_KEYS[key]];
+  },
   Icon: ICONS[key],
 }));

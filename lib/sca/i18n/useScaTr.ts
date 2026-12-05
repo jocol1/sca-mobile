@@ -1,8 +1,9 @@
+import { useMemo } from "react";
 import { makeScaTr } from "./core";
+import { useAppLang } from "./lang";
 
-const vi = makeScaTr(null, undefined);
-
-/** `useScaTr` of the web `ScaI18nProvider`. Vietnamese only until T5.4. */
+/** `useScaTr` of the web `ScaI18nProvider`, in the app language (Tiếng Việt / English). */
 export function useScaTr() {
-  return vi;
+  const lang = useAppLang();
+  return useMemo(() => makeScaTr(lang, undefined), [lang]);
 }

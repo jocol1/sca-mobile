@@ -1,5 +1,7 @@
+import { getAppLang } from "./sca/i18n/lang";
+import { en } from "./stringsEn";
 /** Vietnamese copy from locales/sections/scaModule.ts — keep in sync. */
-export const t = {
+export const viStrings = {
   contactsTitle: "Smart Contact",
   directoryTitle: "Danh bạ",
   addContact: "Thêm liên hệ",
@@ -279,6 +281,14 @@ export const t = {
   settingsReminders: "Nhắc lịch trên máy",
   settingsAccount: "Tài khoản",
 } as const;
+
+/** Texts in the chosen app language; read at render time, so a language switch shows on the next render. */
+export const t: typeof viStrings = new Proxy(viStrings, {
+  get: (target, key) => {
+    const name = key as keyof typeof viStrings;
+    return getAppLang() === "en" ? (en[name] ?? target[name]) : target[name];
+  },
+});
 
 export function fieldLabel(key: string): string {
   const map = t as Record<string, string>;

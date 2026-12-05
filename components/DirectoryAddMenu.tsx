@@ -27,7 +27,7 @@ type MenuItem = {
 };
 
 /** Giống DirectoryAddMenu trên web SCA Contact Source. */
-const SOURCE_ITEMS: MenuItem[] = [
+const sourceItems = (): MenuItem[] => [
   { key: "manual", label: t.sourceAddManual, Icon: Plus, href: "/add" },
   { key: "scan", label: t.sourceScanCard, Icon: ScanLine, href: { pathname: "/source-scan", params: { mode: "card" } } },
   { key: "notes", label: t.sourceNotes, Icon: ListPlus, href: "/source-notes" },
@@ -44,7 +44,7 @@ const SOURCE_ITEMS: MenuItem[] = [
 ];
 
 /** Smart Contact (/sca): thêm hồ sơ + AI; import nếu cần. */
-const SMART_ITEMS: MenuItem[] = [
+const smartItems = (): MenuItem[] => [
   { key: "manual", label: t.sourceAddManual, Icon: Plus, href: "/add" },
   { key: "ai", label: t.sourceAiQuick, Icon: Sparkles, href: "/smart-input" },
   { key: "chat", label: "Chat AI", Icon: Sparkles, href: "/chat-ai" },
@@ -61,7 +61,7 @@ export function DirectoryAddMenu({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const items = stage === "smart" ? SMART_ITEMS : SOURCE_ITEMS;
+  const items = stage === "smart" ? smartItems() : sourceItems();
 
   return (
     <>
