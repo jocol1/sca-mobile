@@ -24,7 +24,18 @@ export async function peopleErrorText(response: Response): Promise<string> {
 
 const PEOPLE_URL = "https://people.googleapis.com/v1/people/me/connections";
 const SCOPES = ["https://www.googleapis.com/auth/contacts.readonly", "openid", "email", "profile"];
-const PAGE_SIZE = 40;
+/** People API allows up to 1000 per page; MAX_PAGES caps one sync at 5000 contacts. */
+const PAGE_SIZE = 1000;
+const MAX_PAGES = 5;
+const INSERT_CHUNK = 500;
+
+/** Same person from the same Google account: name + phone digits + email, case-insensitive. */
+export function googleContactKey(row: { full_name?: string | null; phone?: string | null; email?: string | null }): string {
+  const name = (row.full_name ?? "").trim().toLowerCase();
+  const phone = (row.phone ?? "").replace(/\D/g, "");
+  const email = (row.email ?? "").trim().toLowerCase();
+  return `${name}|${phone}|${email}`;
+}
 
 type GoogleRow = {
   id: string;
@@ -181,39 +192,68 @@ export async function syncGoogleContacts(
   let scanned = 0;
   for (const account of accounts) {
     const token = await accessToken(client, ownerId, account);
-    const params = new URLSearchParams({
-      personFields: "names,emailAddresses,phoneNumbers,organizations",
-      pageSize: String(PAGE_SIZE),
-    });
-    const response = await fetch(`${PEOPLE_URL}?${params.toString()}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!response.ok) throw new Error(await peopleErrorText(response));
-    const body = (await response.json()) as { connections?: Array<Record<string, unknown>> };
-    const people = body.connections ?? [];
-    scanned += people.length;
-    const payload = people.flatMap((person) => {
-      const fullName = personName(person as { names?: Array<{ displayName?: string; givenName?: string; familyName?: string; metadata?: { primary?: boolean } }> });
-      if (!fullName) return [];
-      const emails = person.emailAddresses as Array<{ value?: string }> | undefined;
-      const phones = person.phoneNumbers as Array<{ value?: string }> | undefined;
-      const orgs = person.organizations as Array<{ name?: string; title?: string }> | undefined;
-      return [{
-        owner_id: ownerId,
-        created_by: ownerId,
-        full_name: fullName.slice(0, 160),
-        email: emails?.[0]?.value?.trim() || null,
-        phone: phones?.[0]?.value?.trim() || null,
-        company: orgs?.[0]?.name?.trim() || null,
-        job_title: orgs?.[0]?.title?.trim() || null,
-        source_kind: "google",
-        source_account: account.google_email,
-      }];
-    });
-    if (payload.length > 0) {
-      const inserted = await fromSca(client, "sca_contacts").insert(payload as never);
-      if (!inserted.error) imported += payload.length;
+    // Everyone this account already brought in, so a re-sync adds only new people.
+    const seen = new Set<string>();
+    for (let from = 0; ; from += 1000) {
+      // The API returns at most 1000 rows per read, so read in pages.
+      const existing = await fromSca(client, "sca_contacts")
+        .select("full_name, phone, email")
+        .eq("owner_id", ownerId)
+        .eq("source_kind", "google")
+        .eq("source_account", account.google_email)
+        .order("id", { ascending: true })
+        .range(from, from + 999);
+      if (existing.error) throw new Error(existing.error.message);
+      const rows = (existing.data ?? []) as Array<{ full_name: string; phone: string | null; email: string | null }>;
+      rows.forEach((row) => seen.add(googleContactKey(row)));
+      if (rows.length < 1000) break;
+    }
+    const payload: Record<string, unknown>[] = [];
+    let pageToken = "";
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const params = new URLSearchParams({
+        personFields: "names,emailAddresses,phoneNumbers,organizations",
+        pageSize: String(PAGE_SIZE),
+      });
+      if (pageToken) params.set("pageToken", pageToken);
+      const response = await fetch(`${PEOPLE_URL}?${params.toString()}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error(await peopleErrorText(response));
+      const body = (await response.json()) as { connections?: Array<Record<string, unknown>>; nextPageToken?: string };
+      const people = body.connections ?? [];
+      scanned += people.length;
+      for (const person of people) {
+        const fullName = personName(person as { names?: Array<{ displayName?: string; givenName?: string; familyName?: string; metadata?: { primary?: boolean } }> });
+        if (!fullName) continue;
+        const emails = person.emailAddresses as Array<{ value?: string }> | undefined;
+        const phones = person.phoneNumbers as Array<{ value?: string }> | undefined;
+        const orgs = person.organizations as Array<{ name?: string; title?: string }> | undefined;
+        const row = {
+          owner_id: ownerId,
+          created_by: ownerId,
+          full_name: fullName.slice(0, 160),
+          email: emails?.[0]?.value?.trim() || null,
+          phone: phones?.[0]?.value?.trim() || null,
+          company: orgs?.[0]?.name?.trim() || null,
+          job_title: orgs?.[0]?.title?.trim() || null,
+          source_kind: "google",
+          source_account: account.google_email,
+        };
+        const key = googleContactKey(row);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        payload.push(row);
+      }
+      pageToken = body.nextPageToken ?? "";
+      if (!pageToken) break;
+    }
+    for (let start = 0; start < payload.length; start += INSERT_CHUNK) {
+      const chunk = payload.slice(start, start + INSERT_CHUNK);
+      const inserted = await fromSca(client, "sca_contacts").insert(chunk as never);
+      if (inserted.error) throw new Error(inserted.error.message);
+      imported += chunk.length;
     }
     await fromSca(client, "sca_integrations")
-      .update({ last_synced_at: new Date().toISOString(), contacts_count: imported } as never)
+      .update({ last_synced_at: new Date().toISOString(), contacts_count: seen.size } as never)
       .eq("id", account.id)
       .eq("owner_id", ownerId);
   }

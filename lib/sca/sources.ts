@@ -64,8 +64,9 @@ function refPath(key: string): string {
   return `${encodeURIComponent(parts.source)}/${encodeURIComponent(parts.source_ref)}`;
 }
 
+/** Newest first, so people just synced, scanned or added show at the top. */
 export async function listSources(): Promise<SourceRow[]> {
-  const body = (await scaFetch("/api/smart-contact-ai/directory?limit=1000&sortBy=full_name&sortDir=asc")) as {
+  const body = (await scaFetch("/api/smart-contact-ai/directory?limit=1000&sortBy=updated_at&sortDir=desc")) as {
     rows?: SourceRow[];
   };
   return body.rows ?? [];
