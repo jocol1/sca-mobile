@@ -202,3 +202,7 @@ Màn cũ gọi cột `stage` / bảng `sca_threads` không còn. Đã làm:
 - Google Contacts: token giữ trên máy chủ; route GET công khai `/sai/integrations/google/callback` chỉ chuyển `code` về app (state chỉ nhận `sca://`, `exp://`, localhost). Cần deploy sca-api + secret GOOGLE_CLIENT_ID/SECRET trước khi dùng trên bản thật.
 - Tin nhắn: DM thật trên bảng `rooms` (`lib/sca/chat.ts`), realtime.
 - Đã thử trên dữ liệu thật: tạo 3 liên hệ thử, sửa, chọn tất cả, xóa — đã dọn sạch. Chưa thử nâng Smart và Google trên bản thật.
+
+## 2026-12-05 — Deploy sca-api cho Google Contacts
+- Chủ dự án tự thêm secret `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` trên Supabase và redirect URI `.../functions/v1/sca-api/sai/integrations/google/callback` trên Google Cloud.
+- Deploy `sca-api` (giữ `--no-verify-jwt`; app tự kiểm token). Kiểm tra: callback không tham số → 400, start không token → 401, "Kết nối Google" trả link accounts.google.com.
