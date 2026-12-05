@@ -1,4 +1,5 @@
-import { Image, Pressable, StyleSheet } from "react-native";
+import { useEffect, useState } from "react";
+import { Animated, Image, PanResponder, Pressable, StyleSheet, useWindowDimensions } from "react-native";
 import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
@@ -16,6 +17,8 @@ import { tw } from "@/lib/sca/theme";
 import { ScaAssistantPanel } from "./ScaAssistantPanel";
 
 const FAB_IMAGE = require("../../../assets/sca/smart-ai-chatbot.jpg");
+const FAB = 56;
+const EDGE = 12;
 /** Tab screens: the button sits above the bottom tab bar. */
 const TAB_PATHS = ["/dashboard", "/smart", "/sources", "/meetings"];
 /** Screens of the SCA section that show the button (forms and the DM chat keep their bottom free). */
@@ -68,14 +71,7 @@ function SignedInAssistant() {
   return (
     <>
       {showsButton(pathname) && !assistant.open ? (
-        <Pressable
-          onPress={() => setChatbotTakeoverOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={t("sca", "assistantName")}
-          style={({ pressed }) => [styles.fab, { bottom }, pressed && styles.pressed]}
-        >
-          <Image source={FAB_IMAGE} style={styles.fabImage} />
-        </Pressable>
+        <DraggableFab bottom={bottom} top={insets.top} label={t("sca", "assistantName")} onPress={() => setChatbotTakeoverOpen(true)} />
       ) : null}
       <ScaAssistantPanel
         assistant={assistant}
@@ -93,10 +89,80 @@ function SignedInAssistant() {
   );
 }
 
+type Bounds = { width: number; height: number; top: number; bottom: number };
+
+function clampFab(x: number, y: number, b: Bounds) {
+  return {
+    x: Math.min(Math.max(EDGE, x), b.width - FAB - EDGE),
+    y: Math.min(Math.max(b.top + EDGE, y), b.height - FAB - b.bottom),
+  };
+}
+
+/** Where the button was dropped; kept while the app runs, so it stays put across screens. */
+let dropped: { x: number; y: number } | null = null;
+
+/** Position, drag handling and screen bounds of the button, made once per mount (plain closure, no refs). */
+function makeFabDrag(initial: Bounds) {
+  let bounds = initial;
+  let current = dropped ? clampFab(dropped.x, dropped.y, bounds) : clampFab(bounds.width - FAB - 16, bounds.height - FAB - bounds.bottom, bounds);
+  let start = current;
+  const pos = new Animated.ValueXY(current);
+  pos.addListener((value) => {
+    current = value;
+  });
+  const responder = PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_event, gesture) => Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6,
+    onPanResponderGrant: () => {
+      start = current;
+    },
+    onPanResponderMove: (_event, gesture) => {
+      pos.setValue(clampFab(start.x + gesture.dx, start.y + gesture.dy, bounds));
+    },
+    onPanResponderRelease: (_event, gesture) => {
+      const moved = clampFab(start.x + gesture.dx, start.y + gesture.dy, bounds);
+      const side = moved.x + FAB / 2 + gesture.vx * 40 < bounds.width / 2 ? EDGE : bounds.width - FAB - EDGE;
+      dropped = { x: side, y: moved.y };
+      Animated.spring(pos, { toValue: dropped, useNativeDriver: false, friction: 7, tension: 60 }).start();
+    },
+    onPanResponderTerminationRequest: () => false,
+  });
+  /** New screen size or tab bar: keep a dropped button on screen; otherwise sit in the corner. */
+  function resize(next: Bounds) {
+    bounds = next;
+    pos.setValue(dropped ? clampFab(dropped.x, dropped.y, next) : clampFab(next.width - FAB - 16, next.height - FAB - next.bottom, next));
+  }
+  return { pos, responder, resize, dispose: () => pos.removeAllListeners() };
+}
+
+/**
+ * The floating button: tap opens the assistant, drag moves it anywhere (a few px of movement
+ * starts a drag, so taps still work). On release it settles on the nearest side edge.
+ */
+function DraggableFab({ bottom, top, label, onPress }: { bottom: number; top: number; label: string; onPress: () => void }) {
+  const { width, height } = useWindowDimensions();
+  const [drag] = useState(() => makeFabDrag({ width, height, top, bottom }));
+  const { pos, responder } = drag;
+
+  useEffect(() => {
+    drag.resize({ width, height, top, bottom });
+  }, [drag, width, height, top, bottom]);
+  useEffect(() => drag.dispose, [drag]);
+
+  return (
+    <Animated.View {...responder.panHandlers} style={[styles.fab, { transform: pos.getTranslateTransform() }]}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.fabInner, pressed && styles.pressed]}>
+        <Image source={FAB_IMAGE} style={styles.fabImage} />
+      </Pressable>
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  fabInner: { flex: 1 },
   fab: {
     position: "absolute",
-    right: 16,
+    left: 0,
+    top: 0,
     width: 56,
     height: 56,
     borderRadius: 28,
