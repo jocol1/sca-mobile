@@ -146,6 +146,11 @@ export const sca = {
   chatSavedShort: { default: "Đã lưu", en: "Saved", vi: "Đã lưu" },
   chatSaved: { default: "Đã lưu đoạn chat vào Ghi chú.", en: "Chat saved to Notes.", vi: "Đã lưu đoạn chat vào Ghi chú." },
   chatOpenNotes: { default: "Mở", en: "Open", vi: "Mở" },
+  assistantProposalAppOnly: {
+    default: "Ứng dụng chưa tự chạy được thay đổi này. Hãy sửa trực tiếp trong hồ sơ.",
+    en: "The app cannot run this change yet. Edit the profile directly.",
+    vi: "Ứng dụng chưa tự chạy được thay đổi này. Hãy sửa trực tiếp trong hồ sơ.",
+  },
   chatSaveFailed: { default: "Chưa lưu được vào Ghi chú. Thử lại.", en: "Could not save to Notes. Try again.", vi: "Chưa lưu được vào Ghi chú. Thử lại." },
   assistantIntro: { default: "Cứ gõ tự nhiên, trợ lý tự hiểu bạn muốn gì: tìm người (\"ai tên Dũng ở Đà Nẵng\"), tìm cơ hội (\"tôi muốn làm về thiết kế, ai phù hợp?\"), hay dán ghi chú về một người để thêm liên hệ.", en: "Just type: the assistant works out whether you want to find someone (\"Dũng in Da Nang\"), find an opportunity (\"I want to work in design, who fits?\"), or paste a note about someone to add them.", vi: "Cứ gõ tự nhiên, trợ lý tự hiểu bạn muốn gì: tìm người (\"ai tên Dũng ở Đà Nẵng\"), tìm cơ hội (\"tôi muốn làm về thiết kế, ai phù hợp?\"), hay dán ghi chú về một người để thêm liên hệ." },
   assistantPlaceholder: { default: "Tìm người, hỏi cơ hội, hoặc dán ghi chú để thêm liên hệ…", en: "Find someone, ask about opportunities, or paste a note to add a contact…", vi: "Tìm người, hỏi cơ hội, hoặc dán ghi chú để thêm liên hệ…" },

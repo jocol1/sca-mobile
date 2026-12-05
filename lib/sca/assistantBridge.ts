@@ -79,6 +79,11 @@ export function takePendingScaDraft(): ScaDraftSeed | null {
   return seed;
 }
 
+/** The waiting draft for this screen without taking it (render may run twice); take it once shown. */
+export function peekPendingScaDraft(dossierId?: string): ScaDraftSeed | null {
+  return pendingDraft && (pendingDraft.dossierId ?? null) === (dossierId ?? null) ? pendingDraft : null;
+}
+
 export function takePendingScaDraftFor(dossierId: string): ScaDraftSeed | null {
   if (pendingDraft?.dossierId !== dossierId) return null;
   const seed = pendingDraft;

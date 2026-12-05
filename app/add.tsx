@@ -287,9 +287,9 @@ function QuickAddOne({ onSavedSource }: { onSavedSource: (key: string) => void }
 function QuickAddMany() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const seq = useRef(1);
+  const seq = useRef(3);
   const nextId = () => `row-${seq.current++}`;
-  const [rows, setRows] = useState<ScaBatchRow[]>(() => [blankBatchRow(nextId()), blankBatchRow(nextId())]);
+  const [rows, setRows] = useState<ScaBatchRow[]>(() => [blankBatchRow("row-1"), blankBatchRow("row-2")]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);

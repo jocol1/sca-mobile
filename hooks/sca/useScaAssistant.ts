@@ -1,3 +1,4 @@
+import { SOURCES_KEY } from "@/lib/sca/sources";
 import { scaRequest } from "@/lib/sca/http";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -329,8 +330,8 @@ export function useScaAssistant({ dossiers, searchPlace, onAddNote, openProfile 
   const refreshLists = useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: SCA_DOSSIERS_KEY }),
-      // Contact Sources lists live under the "smart-contact-ai" query keys.
-      queryClient.invalidateQueries({ queryKey: ["smart-contact-ai"] }),
+      // Contact Sources lists (and which of them are already Smart).
+      queryClient.invalidateQueries({ queryKey: SOURCES_KEY }),
     ]);
   }, [queryClient]);
 
