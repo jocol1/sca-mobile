@@ -1,2 +1,2 @@
-/** "Về Sources" moves a person into the Sources list. That screen is not ported yet, so the person would vanish from the app. */
-export const SCA_SOURCES_SCREEN: boolean = false;
+/** "Về Sources" moves a person back to the Danh bạ list (archived dossier, contact kept). */
+export const SCA_SOURCES_SCREEN: boolean = true;

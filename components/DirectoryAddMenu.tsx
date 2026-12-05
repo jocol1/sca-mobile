@@ -28,11 +28,9 @@ type MenuItem = {
 
 /** Giống DirectoryAddMenu trên web SCA Contact Source. */
 const SOURCE_ITEMS: MenuItem[] = [
-  { key: "manual", label: t.sourceAddManual, Icon: Plus, href: { pathname: "/add", params: { stage: "source" } } },
+  { key: "manual", label: t.sourceAddManual, Icon: Plus, href: "/source-contact/new" },
   { key: "scan", label: t.sourceScanCard, Icon: ScanLine, href: { pathname: "/source-scan", params: { mode: "card" } } },
   { key: "notes", label: t.sourceNotes, Icon: ListPlus, href: "/source-notes" },
-  { key: "relAdd", label: t.sourceRelAdd, Icon: Plus, href: { pathname: "/add", params: { stage: "source" } } },
-  { key: "relLists", label: t.sourceRelLists, Icon: List, href: "/source-notes" },
   {
     key: "excel",
     label: t.sourceImportExcel,
@@ -41,7 +39,7 @@ const SOURCE_ITEMS: MenuItem[] = [
     dividerBefore: true,
   },
   { key: "vcf", label: t.sourceImportVcf, Icon: FileUp, href: { pathname: "/source-import", params: { kind: "vcf" } } },
-  { key: "google", label: t.sourceGoogle, Icon: Globe, href: "/source-integrations" },
+  { key: "google", label: t.sourceGoogle, Icon: Globe, href: "/source-google" },
   { key: "dup", label: "Quét trùng", Icon: CopyCheck, action: "scan_dup", dividerBefore: true },
 ];
 

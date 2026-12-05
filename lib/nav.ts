@@ -1,7 +1,9 @@
 import type { LucideIcon } from "lucide-react-native";
 import {
   Handshake,
+  Inbox,
   LayoutDashboard,
+  MessageSquare,
   Settings,
   Users,
 } from "lucide-react-native";
@@ -12,15 +14,19 @@ export type { ModuleRoute };
 
 const LABELS: Record<ModuleRoute, string> = {
   dashboard: t.navDashboard,
+  sources: t.navSources,
   smart: t.navSmart,
   meetings: t.navMeetings,
+  messages: t.navMessages,
   settings: t.navSettings,
 };
 
 const ICONS: Record<ModuleRoute, LucideIcon> = {
   dashboard: LayoutDashboard,
+  sources: Inbox,
   smart: Users,
   meetings: Handshake,
+  messages: MessageSquare,
   settings: Settings,
 };
 

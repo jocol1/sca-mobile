@@ -1,5 +1,8 @@
+import { Platform } from "react-native";
+import * as WebBrowser from "expo-web-browser";
 import { supabase } from "./supabase";
-import { extractFields, listDossiers, saveDossier } from "./api";
+import { SUPABASE_URL } from "./config";
+import { extractFields, hasRequiredIdentity } from "./api";
 import {
   IMPORT_FIELD_LABELS,
   parseCsvPreview,
@@ -7,8 +10,10 @@ import {
   type CsvPreview,
   type ImportFieldKey,
 } from "./csvImport";
-import { fieldsFromValues, hasRequiredIdentity } from "./api";
-import type { ScaDossier, ScaDraftField, ScaSavedField } from "./types";
+import { GOOGLE_CONTACTS_REDIRECT } from "./oauth";
+import { scaFetch } from "./sca/http";
+import { createSource, importSources, type ImportContact, type SourceEditKey } from "./sca/sources";
+import type { ScaDraftField, ScaSavedField } from "./types";
 
 export { IMPORT_FIELD_LABELS, parseCsvPreview };
 export type { CsvPreview, ImportFieldKey };
@@ -23,14 +28,10 @@ export type ScaNote = {
 export type ScaGoogleAccount = {
   id: string;
   email: string;
-  expiresAt: string | null;
+  status: string;
+  lastSyncedAt: string | null;
+  contactsCount: number;
 };
-
-async function ownerId(): Promise<string> {
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) throw new Error("Chưa đăng nhập.");
-  return data.user.id;
-}
 
 export async function extractFromImage(input: {
   base64: string;
@@ -67,12 +68,48 @@ export async function readUriAsBase64(uri: string): Promise<string> {
   });
 }
 
-export async function saveSourceFromFields(
-  fields: ScaSavedField[],
-  sourceText: string,
-): Promise<ScaDossier> {
+/** SCA field keys (scan / AI) → danh bạ columns. */
+const FIELD_TO_SOURCE: Partial<Record<string, SourceEditKey>> = {
+  full_name: "full_name",
+  alias: "nickname",
+  phone: "phone",
+  email: "email",
+  company: "company",
+  title: "job_title",
+  position: "job_title",
+  sector: "industry",
+  birth_date: "birthday",
+  hometown: "city",
+  address: "address",
+};
+
+function isoBirthday(raw: string): string {
+  const value = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const m = value.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : "";
+}
+
+/** Lưu kết quả scan/AI thành 1 liên hệ danh bạ; trả về key `source:ref`. */
+export async function saveSourceFromFields(fields: ScaSavedField[], sourceText: string): Promise<string> {
   if (!hasRequiredIdentity(fields)) throw new Error("Cần bí danh hoặc tên rồi mới lưu.");
-  return saveDossier({ sourceText, fields, stage: "source" });
+  const values: Partial<Record<SourceEditKey, string>> = {};
+  const extra: string[] = [];
+  for (const field of fields) {
+    const value = field.value.trim();
+    if (!value) continue;
+    const target = FIELD_TO_SOURCE[field.key];
+    if (target === "birthday") {
+      const iso = isoBirthday(value);
+      if (iso) values.birthday = iso;
+      else extra.push(`Ngày sinh: ${value}`);
+    } else if (target && !values[target]) values[target] = value;
+    else extra.push(value);
+  }
+  if (!values.full_name) values.full_name = values.nickname ?? "";
+  const notes = [...extra, sourceText.trim()].filter(Boolean).join("\n").slice(0, 4000);
+  if (notes) values.notes = notes;
+  return createSource(values);
 }
 
 export async function listNotes(): Promise<ScaNote[]> {
@@ -89,334 +126,174 @@ export async function listNotes(): Promise<ScaNote[]> {
   }));
 }
 
-export async function saveNote(input: { id?: string; title: string; body: string }): Promise<ScaNote> {
-  const userId = await ownerId();
-  const text = input.body.trim();
-  const payload = {
-    owner_id: userId,
-    title: input.title.trim() || "Ghi chú",
-    body: text,
-    content: text,
-    entry_mode: "free",
-  };
-  const query = input.id
-    ? supabase.from("sca_notes").update(payload).eq("id", input.id)
-    : supabase.from("sca_notes").insert(payload);
-  const { data, error } = await query.select("id, title, body, content, updated_at").single();
-  if (error || !data) throw new Error("Không lưu được ghi chú.");
-  return {
-    id: data.id as string,
-    title: String(data.title ?? ""),
-    body: String(data.content ?? data.body ?? ""),
-    updatedAt: String(data.updated_at),
-  };
+export async function saveNote(input: { id?: string; title: string; body: string }): Promise<void> {
+  const payload = JSON.stringify({ title: input.title.trim() || "Ghi chú", content: input.body.trim() });
+  if (input.id) {
+    await scaFetch(`/api/smart-contact-ai/notes/${encodeURIComponent(input.id)}`, { method: "PATCH", body: payload });
+  } else {
+    await scaFetch("/api/smart-contact-ai/notes", { method: "POST", body: payload });
+  }
 }
 
 export async function deleteNote(id: string): Promise<void> {
-  const { error } = await supabase.from("sca_notes").delete().eq("id", id);
-  if (error) throw new Error("Không xóa được ghi chú.");
+  await scaFetch(`/api/smart-contact-ai/notes/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
-export async function convertNoteToSource(note: ScaNote): Promise<ScaDossier> {
+export async function convertNoteToSource(note: ScaNote): Promise<string> {
   const fields = await extractFields(note.body || note.title);
   const kept = fields
     .filter((f) => f.value.trim())
     .map(({ key, value, kind, excerpt }) => ({ key, value, kind, excerpt }));
-  return saveSourceFromFields(kept, (note.body || note.title).slice(0, 8000));
+  return saveSourceFromFields(kept, (note.body || note.title).slice(0, 4000));
+}
+
+/* ---------- Google Contacts (token stays on the server) ---------- */
+
+const GOOGLE_ORIGIN = `${SUPABASE_URL.replace(/\/$/, "")}/functions/v1/sca-api`;
+
+function googleReturnUrl(): string {
+  if (Platform.OS === "web" && typeof window !== "undefined") return `${window.location.origin}/source-google`;
+  return GOOGLE_CONTACTS_REDIRECT;
 }
 
 export async function listGoogleAccounts(): Promise<ScaGoogleAccount[]> {
-  const { data, error } = await supabase
-    .from("sca_google_accounts")
-    .select("id, email, expires_at")
-    .order("created_at", { ascending: false });
-  if (error) throw new Error("Không tải được tài khoản Google.");
-  return (data ?? []).map((row) => ({
-    id: row.id as string,
-    email: String(row.email ?? ""),
-    expiresAt: (row.expires_at as string | null) ?? null,
+  const body = (await scaFetch("/api/smart-contact-ai/integrations")) as {
+    google?: { id: string; email: string | null; status: string; lastSyncedAt: string | null; contactsCount: number }[];
+  };
+  return (body.google ?? []).map((row) => ({
+    id: row.id,
+    email: row.email ?? "Google",
+    status: row.status,
+    lastSyncedAt: row.lastSyncedAt,
+    contactsCount: Number(row.contactsCount ?? 0),
   }));
 }
 
-export async function upsertGoogleAccount(input: {
-  email: string;
-  accessToken: string;
-  refreshToken?: string;
-  expiresAt?: string | null;
-}): Promise<void> {
-  const userId = await ownerId();
-  const { error } = await supabase.from("sca_google_accounts").upsert(
-    {
-      owner_id: userId,
-      email: input.email.trim().toLowerCase(),
-      access_token: input.accessToken,
-      refresh_token: input.refreshToken ?? "",
-      expires_at: input.expiresAt ?? null,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "owner_id,email" },
-  );
-  if (error) throw new Error("Không lưu được tài khoản Google.");
+/** Open Google consent, hand the code to sca-api; resolves to the connected email (null = cancelled). */
+export async function connectGoogleAccount(): Promise<string | null> {
+  const returnUrl = googleReturnUrl();
+  const start = (await scaFetch(
+    `/api/smart-contact-ai/integrations/google/start?origin=${encodeURIComponent(GOOGLE_ORIGIN)}&state=${encodeURIComponent(returnUrl)}`,
+  )) as { authUrl?: string };
+  if (!start.authUrl) throw new Error("Không mở được Google.");
+  const result = await WebBrowser.openAuthSessionAsync(start.authUrl, returnUrl);
+  if (result.type !== "success" || !("url" in result) || !result.url) return null;
+  const url = new URL(result.url);
+  const googleError = url.searchParams.get("error");
+  if (googleError) throw new Error(googleError === "access_denied" ? "Bạn đã từ chối quyền danh bạ Google." : googleError);
+  const code = url.searchParams.get("code");
+  if (!code) throw new Error("Google không trả mã xác nhận.");
+  const saved = (await scaFetch("/api/smart-contact-ai/integrations/google/callback", {
+    method: "POST",
+    body: JSON.stringify({ code, origin: GOOGLE_ORIGIN }),
+  })) as { email?: string };
+  return saved.email ?? "Google";
+}
+
+export async function syncGoogleAccount(id?: string): Promise<{ imported: number; scanned: number }> {
+  const body = (await scaFetch("/api/smart-contact-ai/integrations/google/sync", {
+    method: "POST",
+    body: JSON.stringify(id ? { id } : {}),
+  })) as { imported?: number; scanned?: number };
+  return { imported: Number(body.imported ?? 0), scanned: Number(body.scanned ?? 0) };
 }
 
 export async function deleteGoogleAccount(id: string): Promise<void> {
-  const { error } = await supabase.from("sca_google_accounts").delete().eq("id", id);
-  if (error) throw new Error("Không ngắt được Google.");
+  await scaFetch(`/api/smart-contact-ai/integrations/google?id=${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
-export type GoogleSyncProgress = { phase: "fetch" | "import"; done: number; total: number };
+/* ---------- File import (CSV / VCF / Excel) → one server call ---------- */
 
-export async function syncGoogleContacts(
-  accountId: string,
-  onProgress?: (p: GoogleSyncProgress) => void,
-): Promise<{ imported: number; skipped: number; fetched: number }> {
-  const { data: acc, error } = await supabase
-    .from("sca_google_accounts")
-    .select("access_token, refresh_token, email")
-    .eq("id", accountId)
-    .maybeSingle();
-  if (error || !acc?.access_token) throw new Error("Không có token Google.");
+type FileKind = "csv" | "vcf" | "xlsx";
 
-  let token = String(acc.access_token);
-  let people = await fetchGoogleConnections(token, (done) => onProgress?.({ phase: "fetch", done, total: 0 }));
-  if (people === "unauthorized" && acc.refresh_token) {
-    token = await refreshGoogleAccessToken(String(acc.refresh_token));
-    await supabase.from("sca_google_accounts").update({ access_token: token }).eq("id", accountId);
-    people = await fetchGoogleConnections(token, (done) => onProgress?.({ phase: "fetch", done, total: 0 }));
-    if (people === "unauthorized") throw new Error("Google hết hạn — kết nối lại.");
-  } else if (people === "unauthorized") {
-    throw new Error("Google hết hạn — kết nối lại.");
-  }
-  return importGooglePeople(people, String(acc.email || "google"), onProgress);
+function kindOf(name: string): FileKind {
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".vcf") || lower.endsWith(".vcard")) return "vcf";
+  if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) return "xlsx";
+  return "csv";
 }
 
-type GooglePerson = {
-  names?: { displayName?: string; givenName?: string }[];
-  emailAddresses?: { value?: string }[];
-  phoneNumbers?: { value?: string }[];
-  organizations?: { name?: string; title?: string }[];
-};
-
-async function fetchGoogleConnections(
-  accessToken: string,
-  onPage?: (fetched: number) => void,
-): Promise<GooglePerson[] | "unauthorized"> {
-  const out: GooglePerson[] = [];
-  let pageToken: string | undefined;
-  do {
-    const qs = new URLSearchParams({
-      personFields: "names,emailAddresses,phoneNumbers,organizations",
-      pageSize: "200",
-    });
-    if (pageToken) qs.set("pageToken", pageToken);
-    const url = `https://people.googleapis.com/v1/people/me/connections?${qs}`;
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
-    if (res.status === 401) return "unauthorized";
-    const body = await res.json();
-    if (!res.ok) throw new Error(body?.error?.message || `Google People lỗi ${res.status}`);
-    const batch = Array.isArray(body.connections) ? (body.connections as GooglePerson[]) : [];
-    out.push(...batch);
-    onPage?.(out.length);
-    pageToken = typeof body.nextPageToken === "string" && body.nextPageToken ? body.nextPageToken : undefined;
-  } while (pageToken);
-  return out;
-}
-
-async function refreshGoogleAccessToken(refreshToken: string): Promise<string> {
-  const { GOOGLE_OAUTH_CLIENT_ID } = await import("./config");
-  const body = new URLSearchParams({
-    client_id: GOOGLE_OAUTH_CLIENT_ID,
-    grant_type: "refresh_token",
-    refresh_token: refreshToken,
-  });
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body,
-  });
-  const json = await res.json();
-  if (!res.ok || !json.access_token) throw new Error(json?.error_description || "Refresh Google thất bại.");
-  return String(json.access_token);
-}
-
-async function importGooglePeople(
-  people: GooglePerson[],
-  accountEmail: string,
-  onProgress?: (p: GoogleSyncProgress) => void,
-): Promise<{ imported: number; skipped: number; fetched: number }> {
-  const existing = await listDossiers("source").catch(() => [] as ScaDossier[]);
-  const phones = new Set(
-    existing
-      .map((d) => (d.fields.find((f) => f.key === "phone")?.value || "").replace(/\D/g, ""))
-      .filter((p) => p.length >= 8),
-  );
-  const emails = new Set(
-    existing
-      .map((d) => (d.fields.find((f) => f.key === "email")?.value || "").trim().toLowerCase())
-      .filter(Boolean),
-  );
-
-  let imported = 0;
-  let skipped = 0;
-  const total = people.length;
-  for (let i = 0; i < people.length; i++) {
-    const person = people[i];
-    const fullName = person.names?.[0]?.displayName || person.names?.[0]?.givenName || "";
-    const email = person.emailAddresses?.[0]?.value || "";
-    const phone = person.phoneNumbers?.[0]?.value || "";
-    const company = person.organizations?.[0]?.name || "";
-    const title = person.organizations?.[0]?.title || "";
-    const fields = fieldsFromValues({
-      full_name: fullName,
-      email,
-      phone,
-      company,
-      title,
-    });
-    if (!hasRequiredIdentity(fields)) {
-      skipped += 1;
-      onProgress?.({ phase: "import", done: i + 1, total });
-      continue;
-    }
-    const phoneKey = phone.replace(/\D/g, "");
-    const emailKey = email.trim().toLowerCase();
-    if ((phoneKey.length >= 8 && phones.has(phoneKey)) || (emailKey && emails.has(emailKey))) {
-      skipped += 1;
-      onProgress?.({ phase: "import", done: i + 1, total });
-      continue;
-    }
-    const sourceText = [`Google:${accountEmail}`, fullName, phone, email, company].filter(Boolean).join("\n").slice(0, 8000);
-    await saveDossier({ sourceText, fields, stage: "source" });
-    if (phoneKey.length >= 8) phones.add(phoneKey);
-    if (emailKey) emails.add(emailKey);
-    imported += 1;
-    onProgress?.({ phase: "import", done: i + 1, total });
-  }
-  return { imported, skipped, fetched: total };
-}
-
-/** Parse simple CSV (header name,phone,email,company) or VCF into source dossiers. */
-export async function importContactsText(raw: string): Promise<number> {
-  const text = raw.trim();
-  if (!text) throw new Error("Chưa có nội dung file.");
-  if (/BEGIN:VCARD/i.test(text)) return importVcf(text);
-  return importCsv(text);
-}
-
-/** Đọc file đã chọn (CSV / VCF / Excel) rồi import Contact Source. */
-export async function importContactsFile(uri: string, fileName: string): Promise<number> {
+async function excelToCsv(uri: string): Promise<string> {
   const { File } = await import("expo-file-system");
-  const name = (fileName || uri).toLowerCase();
-  const file = new File(uri);
-  if (name.endsWith(".vcf") || name.endsWith(".vcard")) {
-    return importVcf(await file.text());
-  }
-  if (name.endsWith(".csv") || name.endsWith(".txt")) {
-    return importCsv(await file.text());
-  }
-  if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
-    const XLSX = await import("xlsx");
-    const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
-    const sheetName =
-      workbook.SheetNames.find((n) => n.toLowerCase() === "contacts") ?? workbook.SheetNames[0];
-    if (!sheetName) throw new Error("File Excel không có sheet dữ liệu.");
-    const csv = XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName]);
-    return importCsv(csv);
-  }
-  const text = await file.text();
-  return importContactsText(text);
+  const XLSX = await import("xlsx");
+  const buffer = await new File(uri).arrayBuffer();
+  const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+  const sheetName = workbook.SheetNames.find((n) => n.toLowerCase() === "contacts") ?? workbook.SheetNames[0];
+  if (!sheetName) throw new Error("File Excel không có sheet dữ liệu.");
+  return XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName]);
 }
 
 /** Đọc file → CSV text để preview/map (Excel cũng convert). */
 export async function readContactsFileAsCsv(uri: string, fileName: string): Promise<string> {
+  const kind = kindOf(fileName || uri);
+  if (kind === "vcf") throw new Error("VCF không cần map cột — dùng nút nhập trực tiếp.");
+  if (kind === "xlsx") return excelToCsv(uri);
   const { File } = await import("expo-file-system");
-  const name = (fileName || uri).toLowerCase();
-  const file = new File(uri);
-  if (name.endsWith(".vcf") || name.endsWith(".vcard")) {
-    throw new Error("VCF không cần map cột — dùng nút nhập trực tiếp.");
-  }
-  if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
-    const XLSX = await import("xlsx");
-    const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
-    const sheetName =
-      workbook.SheetNames.find((n) => n.toLowerCase() === "contacts") ?? workbook.SheetNames[0];
-    if (!sheetName) throw new Error("File Excel không có sheet dữ liệu.");
-    return XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName]);
-  }
-  return file.text();
+  return new File(uri).text();
 }
 
-export async function importCsvWithMap(
+export function contactsFromCsv(
   text: string,
   map: Record<Exclude<ImportFieldKey, "skip">, number>,
-  onProgress?: (done: number, total: number) => void,
-): Promise<number> {
+): ImportContact[] {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length < 2) throw new Error("CSV cần header + ít nhất 1 dòng.");
-  const dataLines = lines.slice(1);
-  let imported = 0;
-  for (let i = 0; i < dataLines.length; i++) {
-    const cols = splitCsvLine(dataLines[i]);
-    const col = (idx: number) => (idx >= 0 ? cols[idx] ?? "" : "");
-    const values = {
+  return lines.slice(1).map((line) => {
+    const cols = splitCsvLine(line);
+    const col = (idx: number) => (idx >= 0 ? (cols[idx] ?? "").trim() : "");
+    return {
       full_name: col(map.full_name),
       phone: col(map.phone),
       email: col(map.email),
       company: col(map.company),
-      title: col(map.title),
+      job_title: col(map.title),
     };
-    const fields = fieldsFromValues(values);
-    if (!hasRequiredIdentity(fields)) {
-      onProgress?.(i + 1, dataLines.length);
-      continue;
-    }
-    await saveDossier({
-      sourceText: Object.values(values).filter(Boolean).join(" | ").slice(0, 8000) || values.full_name,
-      fields,
-      stage: "source",
-    });
-    imported += 1;
-    onProgress?.(i + 1, dataLines.length);
-  }
-  return imported;
-}
-
-async function importCsv(text: string): Promise<number> {
-  const preview = parseCsvPreview(text);
-  return importCsvWithMap(text, preview.suggested);
-}
-
-async function importVcf(text: string): Promise<number> {
-  const cards = text.split(/BEGIN:VCARD/i).slice(1);
-  let imported = 0;
-  for (const card of cards) {
-    const block = "BEGIN:VCARD" + card;
-    const fullName = matchVcf(block, /^FN[;:](.+)$/im) || matchVcf(block, /^N[;:](.+)$/im)?.split(";").filter(Boolean).reverse().join(" ");
-    const phone = matchVcf(block, /^TEL[^:]*:(.+)$/im);
-    const email = matchVcf(block, /^EMAIL[^:]*:(.+)$/im);
-    const org = matchVcf(block, /^ORG[^:]*:(.+)$/im);
-    const title = matchVcf(block, /^TITLE[^:]*:(.+)$/im);
-    const fields = fieldsFromValues({
-      full_name: fullName,
-      phone,
-      email,
-      company: org?.split(";")[0],
-      title,
-    });
-    if (!hasRequiredIdentity(fields)) continue;
-    await saveDossier({
-      sourceText: [fullName, phone, email, org].filter(Boolean).join("\n").slice(0, 8000),
-      fields,
-      stage: "source",
-    });
-    imported += 1;
-  }
-  return imported;
+  });
 }
 
 function matchVcf(block: string, re: RegExp): string {
   const m = block.match(re);
   return m?.[1]?.replace(/\\n/g, " ").trim() ?? "";
+}
+
+export function contactsFromVcf(text: string): ImportContact[] {
+  return text
+    .split(/BEGIN:VCARD/i)
+    .slice(1)
+    .map((card) => {
+      const block = "BEGIN:VCARD" + card;
+      const fullName =
+        matchVcf(block, /^FN[;:](.+)$/im) ||
+        (matchVcf(block, /^N[;:](.+)$/im) || "").split(";").filter(Boolean).reverse().join(" ");
+      return {
+        full_name: fullName,
+        phone: matchVcf(block, /^TEL[^:]*:(.+)$/im),
+        email: matchVcf(block, /^EMAIL[^:]*:(.+)$/im),
+        company: matchVcf(block, /^ORG[^:]*:(.+)$/im).split(";")[0] ?? "",
+        job_title: matchVcf(block, /^TITLE[^:]*:(.+)$/im),
+      };
+    });
+}
+
+/** VCF hoặc file không cần map cột: nhập thẳng. Trả số dòng đã nhập. */
+export async function importContactsFile(uri: string, fileName: string): Promise<number> {
+  const kind = kindOf(fileName || uri);
+  const { File } = await import("expo-file-system");
+  let contacts: ImportContact[];
+  if (kind === "vcf") contacts = contactsFromVcf(await new File(uri).text());
+  else {
+    const csv = kind === "xlsx" ? await excelToCsv(uri) : await new File(uri).text();
+    contacts = contactsFromCsv(csv, parseCsvPreview(csv).suggested);
+  }
+  const result = await importSources({ fileName: fileName || "contacts", kind, contacts });
+  return result.imported;
+}
+
+export async function importCsvWithMap(
+  text: string,
+  map: Record<Exclude<ImportFieldKey, "skip">, number>,
+  fileName: string,
+): Promise<number> {
+  const result = await importSources({ fileName: fileName || "contacts.csv", kind: kindOf(fileName), contacts: contactsFromCsv(text, map) });
+  return result.imported;
 }

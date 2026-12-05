@@ -24,6 +24,7 @@ import { listSmartProfiles } from "../server/smartProfileRepo.ts";
 import { createNote, deleteNote, listNotes, updateNote } from "../server/noteRepo.ts";
 import { listRelations } from "../server/relationRepo.ts";
 import { getScaSettings, saveScaSettings } from "../server/settingsRepo.ts";
+import { isAllowedGoogleReturn } from "../googleBounce.ts";
 import { adminOf, clientOf, fail, type AppContext } from "./http.ts";
 
 export function registerSaiRoutes(api: { get: Function; post: Function; patch: Function; delete: Function }) {
@@ -347,7 +348,9 @@ export function registerSaiRoutes(api: { get: Function; post: Function; patch: F
     try {
       const origin = c.req.query("origin")?.trim() || c.req.header("origin") || "";
       if (!origin) return c.json({ error: "Thiếu origin." }, 400);
-      return c.json({ authUrl: buildGoogleAuthUrl(origin) });
+      const state = c.req.query("state")?.trim();
+      if (state && !isAllowedGoogleReturn(state)) return c.json({ error: "Địa chỉ quay lại không hợp lệ." }, 400);
+      return c.json({ authUrl: buildGoogleAuthUrl(origin, state || undefined) });
     } catch (err) {
       return fail(c, err, 400);
     }

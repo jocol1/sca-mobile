@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -13,105 +12,161 @@ import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScanLine, Search, UserPlus, X } from "lucide-react-native";
-import { ActionItem, ActionSheet } from "../../components/ActionSheet";
 import { ContactListRow } from "../../components/ContactListRow";
-import { ConvertToSmartSheet } from "../../components/ConvertToSmartSheet";
 import { DirectoryAddMenu } from "../../components/DirectoryAddMenu";
-import { DuplicateReviewSheet } from "../../components/DuplicateReviewSheet";
-import { listDossiers, setDossierStage } from "../../lib/api";
+import { SourceDuplicatesSheet } from "../../components/SourceDuplicatesSheet";
+import { SCA_DOSSIERS_KEY, useScaDossierList } from "../../hooks/sca/useScaDossierList";
 import { useScaLayout } from "../../lib/layout";
 import { dossierHeadline, dossierMatchesQuery } from "../../lib/sca/core/person";
+import {
+  deleteSource,
+  isMutableSource,
+  listSmartSourceKeys,
+  listSources,
+  promoteSources,
+  promoteSummary,
+  SOURCE_SMART_KEYS,
+  sourceAsDossier,
+  sourceHref,
+  SOURCES_KEY,
+  type PromoteOutcome,
+} from "../../lib/sca/sources";
 import { t } from "../../lib/strings";
+import { scaAlert, scaConfirm } from "../../lib/sca/confirm";
 import { color, space } from "../../lib/theme";
 import { asCoreDossier, type ScaDossier } from "../../lib/types";
 
 type Workspace = "all" | "smart";
-type PromoteResult = { id: string; ok: boolean; error?: string };
 
-/** Contact Source — parity CRM directory list + promote wizard. */
+/** Danh bạ (Contact Source) — web smart-contact-ai contacts list + promote. */
 export default function SourcesScreen() {
   const router = useRouter();
   const { tablet } = useScaLayout();
   const qc = useQueryClient();
   const [query, setQuery] = useState("");
   const [workspace, setWorkspace] = useState<Workspace>("all");
-  const [menu, setMenu] = useState<ScaDossier | null>(null);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [promoteOpen, setPromoteOpen] = useState(false);
-  const [promoteRows, setPromoteRows] = useState<ScaDossier[]>([]);
-  const [promoteResults, setPromoteResults] = useState<PromoteResult[] | null>(null);
   const [dupOpen, setDupOpen] = useState(false);
 
-  const sourceQ = useQuery({ queryKey: ["sca-sources"], queryFn: () => listDossiers("source") });
-  const smartQ = useQuery({ queryKey: ["sca-people"], queryFn: () => listDossiers("smart") });
+  const sourceQ = useQuery({ queryKey: SOURCES_KEY, queryFn: listSources });
+  const smartQ = useQuery({ queryKey: SOURCE_SMART_KEYS, queryFn: listSmartSourceKeys });
+  const dossierQ = useScaDossierList();
 
-  const sourceRows = sourceQ.data ?? [];
-  const smartRows = smartQ.data ?? [];
-  const allDossiers = useMemo(() => [...sourceRows, ...smartRows], [sourceRows, smartRows]);
-  const base = workspace === "smart" ? smartRows : sourceRows;
-
+  const smartKeys = useMemo(() => new Set(smartQ.data ?? []), [smartQ.data]);
+  const rows = useMemo(() => (sourceQ.data ?? []).map(sourceAsDossier), [sourceQ.data]);
+  const smartRows = useMemo(() => rows.filter((row) => smartKeys.has(row.id)), [rows, smartKeys]);
+  const base = workspace === "smart" ? smartRows : rows;
   const visible = useMemo(
     () => base.filter((row) => dossierMatchesQuery(asCoreDossier(row), query)),
     [base, query],
   );
 
-  const loading = sourceQ.isLoading || smartQ.isLoading;
+  const loading = sourceQ.isLoading;
   const empty = !loading && base.length === 0;
 
   async function invalidateAll() {
     await Promise.all([
-      qc.invalidateQueries({ queryKey: ["sca-sources"] }),
-      qc.invalidateQueries({ queryKey: ["sca-people"] }),
-      qc.invalidateQueries({ queryKey: ["sca-dashboard"] }),
+      qc.invalidateQueries({ queryKey: SOURCES_KEY }),
+      qc.invalidateQueries({ queryKey: SCA_DOSSIERS_KEY }),
     ]);
   }
 
-  const promoteRun = useMutation({
-    mutationFn: async (rows: ScaDossier[]) => {
-      const out: PromoteResult[] = [];
-      for (const row of rows) {
-        try {
-          await setDossierStage(row.id, "smart");
-          out.push({ id: row.id, ok: true });
-        } catch (err) {
-          out.push({ id: row.id, ok: false, error: err instanceof Error ? err.message : "Lỗi" });
-        }
-      }
-      return out;
-    },
-    onSuccess: async (results) => {
-      setPromoteResults(results);
-      setSelectMode(false);
-      setSelected(new Set());
-      await invalidateAll();
-    },
-  });
-
-  const demote = useMutation({
-    mutationFn: (id: string) => setDossierStage(id, "source"),
-    onSuccess: async () => {
-      setMenu(null);
-      await invalidateAll();
-    },
-  });
-
-  function openPromote(rows: ScaDossier[]) {
-    setPromoteRows(rows);
-    setPromoteResults(null);
-    setPromoteOpen(true);
-    setMenu(null);
+  function showPromoteResult(outcome: PromoteOutcome) {
+    const ok = outcome.results.filter((item) => item.ok && item.dossierId);
+    const single = outcome.results.length === 1 ? ok[0] : undefined;
+    if (single?.dossierId) {
+      router.push(`/sca/${single.dossierId}`);
+      return;
+    }
+    scaAlert(promoteSummary(outcome));
   }
 
-  function confirmDemote(row: ScaDossier) {
-    Alert.alert(t.demoteSource, "Hồ sơ sẽ về Danh bạ thô (Source). Không xóa dữ liệu.", [
-      { text: t.close, style: "cancel" },
-      {
-        text: t.demoteSource,
-        style: "destructive",
-        onPress: () => demote.mutate(row.id),
-      },
-    ]);
+  const promote = useMutation({
+    mutationFn: promoteSources,
+    onSuccess: async (outcome) => {
+      exitSelect();
+      await invalidateAll();
+      showPromoteResult(outcome);
+    },
+    onError: (err) => scaAlert(err instanceof Error ? err.message : "Không nâng được."),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (keys: string[]) => {
+      let failed = 0;
+      for (const key of keys) await deleteSource(key).catch(() => (failed += 1));
+      return { deleted: keys.length - failed, failed };
+    },
+    onSuccess: async ({ deleted, failed }) => {
+      exitSelect();
+      await invalidateAll();
+      if (failed) scaAlert(`Đã xóa ${deleted}, lỗi ${failed}.`);
+    },
+    onError: (err) => scaAlert(err instanceof Error ? err.message : "Không xóa được."),
+  });
+
+  function confirmPromote(keys: string[]) {
+    if (!keys.length) return;
+    if (keys.length > 50) {
+      scaAlert("Mỗi lần nâng tối đa 50 người.");
+      return;
+    }
+    void scaConfirm(`Nâng ${keys.length} liên hệ lên Smart Contact?`, t.promoteSmart, t.close).then((ok) => {
+      if (ok) promote.mutate(keys);
+    });
+  }
+
+  function confirmDelete(keys: string[]) {
+    if (!keys.length) {
+      scaAlert("Liên hệ đồng bộ từ hệ thống không xóa được.");
+      return;
+    }
+    if (keys.length > 40) {
+      scaAlert("Mỗi lần xóa tối đa 40 người.");
+      return;
+    }
+    const names = rows
+      .filter((row) => keys.includes(row.id))
+      .slice(0, 5)
+      .map((row) => dossierHeadline(asCoreDossier(row)))
+      .join(", ");
+    const more = keys.length > 5 ? ` và ${keys.length - 5} người khác` : "";
+    void scaConfirm(`Xóa ${names}${more} khỏi danh bạ? Không hoàn tác được.`, "Xóa", t.close, true).then((ok) => {
+      if (ok) remove.mutate(keys);
+    });
+  }
+
+  function exitSelect() {
+    setSelectMode(false);
+    setSelected(new Set());
+  }
+
+  /** Long-press a row: enter select mode with that row ticked. */
+  function startSelect(id: string) {
+    setSelectMode(true);
+    setSelected(new Set([id]));
+  }
+
+  const allVisibleSelected = visible.length > 0 && visible.every((row) => selected.has(row.id));
+  function toggleAll() {
+    setSelected(allVisibleSelected ? new Set() : new Set(visible.map((row) => row.id)));
+  }
+
+  const selectedKeys = [...selected];
+  const promotable = selectedKeys.filter((key) => !smartKeys.has(key));
+  const deletable = selectedKeys.filter((key) => isMutableSource(key.split(":")[0]));
+
+  /** Smart rows open the Smart dossier; promote again only to look up its id (reuses, never duplicates). */
+  function openSmart(key: string) {
+    const dossier = (dossierQ.data ?? []).find((item) => item.sourceKey === key);
+    if (dossier) router.push(`/sca/${dossier.id}`);
+    else promote.mutate([key]);
+  }
+
+  function openRow(row: ScaDossier) {
+    if (workspace === "smart") openSmart(row.id);
+    else router.push(sourceHref(row.id) as never);
   }
 
   function toggleSelect(id: string) {
@@ -126,24 +181,26 @@ export default function SourcesScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={[styles.header, tablet && styles.headerTablet]}>
-        <View style={styles.titleRow}>
-          <Text style={[styles.title, tablet && styles.titleTablet]} numberOfLines={1}>
-            {t.directoryTitle}
-          </Text>
-          {workspace === "all" ? (
-            <Pressable
-              onPress={() => {
-                setSelectMode((v) => !v);
-                setSelected(new Set());
-              }}
-              style={styles.selectBtn}
-            >
-              <Text style={styles.selectBtnText}>{selectMode ? "Xong" : "Chọn"}</Text>
+        {selectMode ? (
+          <View style={styles.titleRow}>
+            <Pressable onPress={exitSelect} style={styles.selectBtn} accessibilityLabel="Hủy chọn">
+              <Text style={styles.selectBtnText}>Hủy</Text>
             </Pressable>
-          ) : null}
-          <DirectoryAddMenu stage="source" onScanDup={() => setDupOpen(true)} />
-        </View>
-
+            <Text style={styles.selectTitle} numberOfLines={1}>
+              Đã chọn {selected.size}
+            </Text>
+            <Pressable onPress={toggleAll} style={styles.selectBtn}>
+              <Text style={styles.selectBtnText}>{allVisibleSelected ? "Bỏ chọn tất cả" : "Chọn tất cả"}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, tablet && styles.titleTablet]} numberOfLines={1}>
+              {t.directoryTitle}
+            </Text>
+            <DirectoryAddMenu stage="source" onScanDup={() => setDupOpen(true)} />
+          </View>
+        )}
         <View style={styles.searchWrap}>
           <Search size={16} color={color.faint} style={styles.searchIcon} />
           <TextInput
@@ -160,15 +217,13 @@ export default function SourcesScreen() {
             </Pressable>
           ) : null}
         </View>
-
         <View style={styles.chips}>
           <WorkspaceChip
-            label={`${t.sourcesChipAll} · ${sourceRows.length}`}
+            label={`${t.sourcesChipAll} · ${rows.length}`}
             active={workspace === "all"}
             onPress={() => {
               setWorkspace("all");
-              setSelectMode(false);
-              setSelected(new Set());
+              exitSelect();
             }}
           />
           <WorkspaceChip
@@ -176,16 +231,22 @@ export default function SourcesScreen() {
             active={workspace === "smart"}
             onPress={() => {
               setWorkspace("smart");
-              setSelectMode(false);
-              setSelected(new Set());
+              exitSelect();
             }}
           />
         </View>
       </View>
-
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={color.leaf} />
+        </View>
+      ) : sourceQ.isError ? (
+        <View style={styles.center}>
+          <Text style={styles.emptyTitle}>Không tải được danh bạ</Text>
+          <Text style={styles.emptyHint}>{sourceQ.error instanceof Error ? sourceQ.error.message : ""}</Text>
+          <Pressable style={styles.secondaryBtn} onPress={() => void sourceQ.refetch()}>
+            <Text style={styles.secondaryText}>Thử lại</Text>
+          </Pressable>
         </View>
       ) : (
         <FlatList
@@ -194,16 +255,15 @@ export default function SourcesScreen() {
           keyExtractor={(item) => item.id}
           contentContainerStyle={[styles.list, tablet && styles.listTablet]}
           keyboardShouldPersistTaps="handled"
+          refreshing={sourceQ.isRefetching}
+          onRefresh={() => void invalidateAll()}
           ListEmptyComponent={
             empty ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyTitle}>{t.sourcesEmpty}</Text>
                 <Text style={styles.emptyHint}>{t.sourcesEmptyHint}</Text>
                 <View style={styles.emptyActions}>
-                  <Pressable
-                    style={styles.primaryBtn}
-                    onPress={() => router.push({ pathname: "/add", params: { stage: "source" } })}
-                  >
+                  <Pressable style={styles.primaryBtn} onPress={() => router.push("/source-contact/new" as never)}>
                     <UserPlus size={16} color={color.white} />
                     <Text style={styles.primaryText}>{t.addContact}</Text>
                   </Pressable>
@@ -226,89 +286,42 @@ export default function SourcesScreen() {
           renderItem={({ item }) => (
             <ContactListRow
               dossier={item}
-              badge={
-                selectMode && selected.has(item.id)
-                  ? "✓"
-                  : workspace === "smart"
-                    ? t.sourcesChipSmart
-                    : "Source"
-              }
-              onPress={() => {
-                if (selectMode && workspace === "all") {
-                  toggleSelect(item.id);
-                  return;
-                }
-                router.push(
-                  workspace === "smart" ? `/person/${item.id}` : `/source-contact/${item.id}`,
-                );
-              }}
-              onLongPress={() => setMenu(item)}
+              badge={smartKeys.has(item.id) ? t.sourcesChipSmart : "Source"}
+              selected={selectMode ? selected.has(item.id) : undefined}
+              onPress={() => (selectMode ? toggleSelect(item.id) : openRow(item))}
+              onLongPress={() => (selectMode ? toggleSelect(item.id) : startSelect(item.id))}
             />
           )}
         />
       )}
-
-      {selectMode && workspace === "all" && selected.size > 0 ? (
+      {selectMode && selected.size > 0 ? (
         <View style={styles.selectionBar}>
-          <Text style={styles.selectionCount}>Đã chọn {selected.size}</Text>
-          <Pressable
-            style={styles.selectionCta}
-            onPress={() => openPromote(sourceRows.filter((row) => selected.has(row.id)))}
-          >
-            <Text style={styles.selectionCtaText}>{t.promoteSmart}</Text>
-          </Pressable>
+          {deletable.length ? (
+            <Pressable
+              style={styles.selectionDanger}
+              disabled={remove.isPending}
+              onPress={() => confirmDelete(deletable)}
+            >
+              <Text style={styles.selectionDangerText}>{remove.isPending ? "Đang xóa…" : `Xóa ${deletable.length}`}</Text>
+            </Pressable>
+          ) : null}
+          <View style={{ flex: 1 }} />
+          {promotable.length ? (
+            <Pressable
+              style={styles.selectionCta}
+              disabled={promote.isPending}
+              onPress={() => confirmPromote(promotable)}
+            >
+              <Text style={styles.selectionCtaText}>
+                {promote.isPending ? "Đang nâng…" : `${t.promoteSmart} (${promotable.length})`}
+              </Text>
+            </Pressable>
+          ) : (
+            <Text style={styles.selectionCount}>Đã là Smart hết</Text>
+          )}
         </View>
       ) : null}
-
-      <ActionSheet
-        visible={Boolean(menu)}
-        title={menu ? dossierHeadline(asCoreDossier(menu)) : t.directoryTitle}
-        onClose={() => setMenu(null)}
-      >
-        <ActionItem
-          label={t.openContact}
-          onPress={() => {
-            if (!menu) return;
-            router.push(
-              workspace === "smart" ? `/person/${menu.id}` : `/source-contact/${menu.id}`,
-            );
-            setMenu(null);
-          }}
-        />
-        {workspace === "all" ? (
-          <ActionItem
-            label={t.promoteSmart}
-            onPress={() => {
-              if (menu) openPromote([menu]);
-            }}
-          />
-        ) : (
-          <ActionItem
-            label={t.demoteSource}
-            onPress={() => {
-              if (menu) confirmDemote(menu);
-            }}
-          />
-        )}
-      </ActionSheet>
-
-      <ConvertToSmartSheet
-        open={promoteOpen}
-        rows={promoteRows}
-        allDossiers={allDossiers}
-        busy={promoteRun.isPending}
-        results={promoteResults}
-        onClose={() => setPromoteOpen(false)}
-        onConfirm={(rows) => promoteRun.mutate(rows)}
-        onOpenSmart={(id) => router.push(`/person/${id}`)}
-      />
-
-      <DuplicateReviewSheet
-        open={dupOpen}
-        rows={sourceRows}
-        onClose={() => setDupOpen(false)}
-        onChanged={() => void invalidateAll()}
-      />
+      <SourceDuplicatesSheet open={dupOpen} onClose={() => setDupOpen(false)} onChanged={() => void invalidateAll()} />
     </SafeAreaView>
   );
 }
@@ -437,7 +450,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
-  selectionCount: { flex: 1, color: color.white, fontWeight: "700" },
+  selectionCount: { color: color.white, fontWeight: "700" },
+  selectionDanger: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.6)",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  selectionDangerText: { color: color.white, fontWeight: "800", fontSize: 12 },
+  selectTitle: { flex: 1, fontSize: 17, fontWeight: "800", color: "#0f172a", textAlign: "center" },
   selectionCta: {
     backgroundColor: color.white,
     borderRadius: 999,

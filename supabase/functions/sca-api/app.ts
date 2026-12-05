@@ -2,6 +2,7 @@ import { Hono } from "https://esm.sh/hono@4.6.15";
 import type { ContentfulStatusCode } from "https://esm.sh/hono@4.6.15/utils/http-status";
 import { cors } from "https://esm.sh/hono@4.6.15/cors";
 import { statusForAiError } from "../_shared/ai.ts";
+import { googleBounceTarget } from "./googleBounce.ts";
 
 export const SCA_UNAUTH_JSON = { error: "Phiên đăng nhập hết hạn. Đăng nhập lại rồi thử lại." };
 
@@ -63,6 +64,12 @@ export function createScaApp(
       allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     }),
   );
+  // Public: Google redirects the browser here without a session (registered before auth on purpose).
+  api.get("/sai/integrations/google/callback", (c) => {
+    const target = googleBounceTarget(c.req.url);
+    if (!target) return c.text("Kết nối Google xong. Quay lại ứng dụng Smart Contact.", 400);
+    return c.redirect(target, 302);
+  });
   api.use("*", async (c, next) => {
     try {
       const auth = await authenticate(c.req.header("Authorization"));

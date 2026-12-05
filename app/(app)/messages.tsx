@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, MoreHorizontal, Search, SendHorizontal, Trash2, X } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -14,19 +14,24 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useSmartMessagePeers } from "../../hooks/sca/useSmartMessagePeers";
+import { useAuth } from "../../lib/auth";
 import {
-  deleteThread,
-  listDossiers,
-  listMessages,
-  listThreads,
-  openDmForDossier,
-  sendMessage,
-} from "../../lib/api";
+  CHAT_ROOMS_KEY,
+  chatMessagesKey,
+  leaveChatRoom,
+  listChatMessages,
+  listChatRooms,
+  openDm,
+  sendChatMessage,
+  watchChat,
+  type ChatRoom,
+} from "../../lib/sca/chat";
+import type { SmartMessagePeer } from "../../lib/sca/core/smartMessages";
 import { useScaLayout } from "../../lib/layout";
-import { dossierHeadline, initialsOf } from "../../lib/sca/core/person";
+import { initialsOf } from "../../lib/sca/core/person";
 import { t } from "../../lib/strings";
 import { color } from "../../lib/theme";
-import { asCoreDossier, type ScaDossier, type ScaMessageDirection, type ScaThread } from "../../lib/types";
 
 /** Zalo messenger look — chỉ màn Tin nhắn. */
 const zalo = {
@@ -51,18 +56,6 @@ function toneOf(name: string) {
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
   return AVATAR_TONES[hash % AVATAR_TONES.length];
-}
-
-function threadName(row: ScaThread) {
-  return row.dossierName || row.title || "Hội thoại";
-}
-
-type SmartDmPeer = { dossierId: string; name: string };
-
-function smartPeersOf(dossiers: ScaDossier[]): SmartDmPeer[] {
-  return dossiers
-    .filter((row) => row.stage !== "source" && !row.archivedAt)
-    .map((row) => ({ dossierId: row.id, name: dossierHeadline(asCoreDossier(row)) || row.displayName || "—" }));
 }
 
 function matchesQuery(name: string, preview: string, query: string) {
@@ -110,81 +103,85 @@ function Avatar({ name, size = 48 }: { name: string; size?: number }) {
 export default function MessagesScreen() {
   const qc = useQueryClient();
   const { ipad } = useScaLayout();
+  const { session } = useAuth();
+  const me = session?.user.id ?? "";
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
-  const [direction, setDirection] = useState<ScaMessageDirection>("out");
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const people = useQuery({ queryKey: ["sca-people"], queryFn: () => listDossiers("smart") });
-  const threads = useQuery({ queryKey: ["sca-threads"], queryFn: listThreads });
+  const peersQuery = useSmartMessagePeers();
+  const rooms = useQuery({ queryKey: CHAT_ROOMS_KEY, queryFn: listChatRooms, enabled: Boolean(me) });
   const messages = useQuery({
-    queryKey: ["sca-messages", activeId],
-    queryFn: () => listMessages(activeId!),
+    queryKey: chatMessagesKey(activeId),
+    queryFn: () => listChatMessages(activeId!),
     enabled: Boolean(activeId),
   });
 
-  const peers = useMemo(() => smartPeersOf(people.data ?? []), [people.data]);
-  const smartIds = useMemo(() => new Set(peers.map((p) => p.dossierId)), [peers]);
-  const rooms = useMemo(
-    () => (threads.data ?? []).filter((row) => Boolean(row.dossierId && smartIds.has(row.dossierId))),
-    [threads.data, smartIds],
+  // New messages from the other side arrive without a refresh.
+  useEffect(() => {
+    if (!me) return;
+    return watchChat((roomId) => {
+      void qc.invalidateQueries({ queryKey: CHAT_ROOMS_KEY });
+      void qc.invalidateQueries({ queryKey: chatMessagesKey(roomId) });
+    });
+  }, [me, qc]);
+
+  const peers = useMemo(() => peersQuery.data ?? [], [peersQuery.data]);
+  const nameOf = useMemo(() => new Map(peers.map((peer) => [peer.userId, peer.name])), [peers]);
+  // Web `smartDmRooms`: only DMs with someone who is a Smart Contact.
+  const smartRooms = useMemo(
+    () => (rooms.data ?? []).filter((room) => room.peerUserId && nameOf.has(room.peerUserId)),
+    [rooms.data, nameOf],
   );
   const fresh = useMemo(() => {
-    const chatting = new Set(rooms.map((row) => row.dossierId).filter((id): id is string => Boolean(id)));
-    return peers.filter((peer) => !chatting.has(peer.dossierId));
-  }, [peers, rooms]);
+    const chatting = new Set(smartRooms.map((room) => room.peerUserId));
+    return peers.filter((peer) => !chatting.has(peer.userId));
+  }, [peers, smartRooms]);
+  const roomName = (room: ChatRoom) => (room.peerUserId ? nameOf.get(room.peerUserId) : null) ?? "Hội thoại";
 
   const listedRooms = useMemo(
-    () => rooms.filter((row) => matchesQuery(threadName(row), row.preview || "", query)),
-    [rooms, query],
+    () => smartRooms.filter((room) => matchesQuery(roomName(room), room.preview, query)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [smartRooms, query, nameOf],
   );
   const listedFresh = useMemo(() => fresh.filter((peer) => matchesQuery(peer.name, "", query)), [fresh, query]);
-
-  const activeThread = useMemo(
-    () => rooms.find((row) => row.id === activeId) ?? (threads.data ?? []).find((row) => row.id === activeId) ?? null,
-    [rooms, threads.data, activeId],
-  );
-
-  const chatRows = useMemo(() => [...(messages.data ?? [])].reverse(), [messages.data]);
+  const activeRoom = smartRooms.find((room) => room.id === activeId) ?? null;
+  const chatRows = messages.data ?? [];
 
   const openPeer = useMutation({
-    mutationFn: (peer: SmartDmPeer) => openDmForDossier({ dossierId: peer.dossierId, title: peer.name }),
-    onSuccess: async (thread) => {
-      setActiveId(thread.id);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["sca-threads"] }),
-        qc.invalidateQueries({ queryKey: ["sca-dashboard"] }),
-      ]);
+    mutationFn: (peer: SmartMessagePeer) => openDm(peer.userId),
+    onSuccess: async (roomId) => {
+      setActiveId(roomId);
+      await qc.invalidateQueries({ queryKey: CHAT_ROOMS_KEY });
     },
   });
 
   const send = useMutation({
-    mutationFn: () => sendMessage(activeId!, draft, direction),
+    mutationFn: () => sendChatMessage(activeId!, draft),
     onSuccess: async () => {
       setDraft("");
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["sca-messages", activeId] }),
-        qc.invalidateQueries({ queryKey: ["sca-threads"] }),
+        qc.invalidateQueries({ queryKey: chatMessagesKey(activeId) }),
+        qc.invalidateQueries({ queryKey: CHAT_ROOMS_KEY }),
       ]);
     },
   });
 
   const remove = useMutation({
-    mutationFn: () => deleteThread(activeId!),
+    mutationFn: () => leaveChatRoom(activeId!),
     onSuccess: async () => {
       setMenuOpen(false);
       setActiveId(null);
       setDraft("");
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["sca-threads"] }),
-        qc.invalidateQueries({ queryKey: ["sca-dashboard"] }),
-      ]);
+      await qc.invalidateQueries({ queryKey: CHAT_ROOMS_KEY });
     },
   });
 
   const showList = ipad || !activeId;
   const showChat = Boolean(activeId) || ipad;
+  const loading = rooms.isLoading || peersQuery.isLoading;
+  const failed = rooms.isError || peersQuery.isError;
 
   const listPane = (
     <View style={[styles.listPane, ipad && styles.listPaneTablet]}>
@@ -203,24 +200,24 @@ export default function MessagesScreen() {
           style={styles.searchInput}
         />
         {query ? (
-          <Pressable onPress={() => setQuery("")} hitSlop={8}>
+          <Pressable onPress={() => setQuery("")} hitSlop={8} accessibilityLabel="Xóa tìm kiếm">
             <X size={16} color={zalo.time} />
           </Pressable>
         ) : null}
       </View>
 
-      {threads.isLoading || people.isLoading ? (
+      {loading ? (
         <View style={styles.centerFlex}>
           <ActivityIndicator color={zalo.blue} />
         </View>
-      ) : threads.isError || people.isError ? (
+      ) : failed ? (
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>Không tải được tin nhắn</Text>
           <Pressable
             style={styles.retryBtn}
             onPress={() => {
-              void threads.refetch();
-              void people.refetch();
+              void rooms.refetch();
+              void peersQuery.refetch();
             }}
           >
             <Text style={styles.retryText}>{t.messageRetry}</Text>
@@ -229,32 +226,28 @@ export default function MessagesScreen() {
       ) : (
         <FlatList
           data={[
-            ...listedRooms.map((row) => ({ kind: "room" as const, row })),
+            ...listedRooms.map((room) => ({ kind: "room" as const, room })),
             ...listedFresh.map((peer) => ({ kind: "peer" as const, peer })),
           ]}
-          keyExtractor={(item) => (item.kind === "room" ? `r-${item.row.id}` : `p-${item.peer.dossierId}`)}
-          contentContainerStyle={
-            listedRooms.length === 0 && listedFresh.length === 0 ? styles.listEmptyPad : undefined
-          }
+          keyExtractor={(item) => (item.kind === "room" ? `r-${item.room.id}` : `p-${item.peer.userId}`)}
+          contentContainerStyle={listedRooms.length === 0 && listedFresh.length === 0 ? styles.listEmptyPad : undefined}
           ListEmptyComponent={
             <View style={styles.center}>
-              <Text style={styles.emptyTitle}>
-                {peers.length === 0 ? t.messagesNoPeers : t.messagesEmpty}
-              </Text>
+              <Text style={styles.emptyTitle}>{peers.length === 0 ? t.messagesNoPeers : t.messagesEmpty}</Text>
               <Text style={styles.emptyHint}>
                 {peers.length === 0
-                  ? "Thêm người ở tab Smart Contact rồi quay lại đây."
+                  ? "Chỉ nhắn được với Smart Contact có số điện thoại trùng một tài khoản trong app."
                   : t.messagesEmptyHint}
               </Text>
             </View>
           }
           renderItem={({ item }) => {
             if (item.kind === "room") {
-              const name = threadName(item.row);
-              const active = item.row.id === activeId;
+              const name = roomName(item.room);
+              const active = item.room.id === activeId;
               return (
                 <Pressable
-                  onPress={() => setActiveId(item.row.id)}
+                  onPress={() => setActiveId(item.room.id)}
                   style={({ pressed }) => [styles.row, active && styles.rowActive, pressed && styles.rowPressed]}
                 >
                   <Avatar name={name} />
@@ -263,10 +256,10 @@ export default function MessagesScreen() {
                       <Text style={styles.rowName} numberOfLines={1}>
                         {name}
                       </Text>
-                      <Text style={styles.rowTime}>{formatListTime(item.row.lastAt || item.row.updatedAt)}</Text>
+                      <Text style={styles.rowTime}>{formatListTime(item.room.lastAt)}</Text>
                     </View>
                     <Text style={styles.rowPreview} numberOfLines={1}>
-                      {item.row.preview || "Chưa có tin nhắn"}
+                      {item.room.preview || "Chưa có tin nhắn"}
                     </Text>
                   </View>
                 </Pressable>
@@ -291,6 +284,7 @@ export default function MessagesScreen() {
           }}
         />
       )}
+      {openPeer.error instanceof Error ? <Text style={styles.errorLine}>{openPeer.error.message}</Text> : null}
     </View>
   );
 
@@ -319,14 +313,13 @@ export default function MessagesScreen() {
         ) : (
           <View style={{ width: 8 }} />
         )}
-        <Avatar name={activeThread ? threadName(activeThread) : "?"} size={36} />
+        <Avatar name={activeRoom ? roomName(activeRoom) : "?"} size={36} />
         <View style={styles.chatHeaderText}>
           <Text style={styles.chatName} numberOfLines={1}>
-            {activeThread ? threadName(activeThread) : "…"}
+            {activeRoom ? roomName(activeRoom) : "…"}
           </Text>
-          <Text style={styles.chatStatus}>{direction === "out" ? t.messageAsMe : t.messageAsThem}</Text>
         </View>
-        <Pressable onPress={() => setMenuOpen(true)} hitSlop={10} style={styles.iconBtn}>
+        <Pressable onPress={() => setMenuOpen(true)} hitSlop={10} style={styles.iconBtn} accessibilityLabel="Thêm">
           <MoreHorizontal size={22} color={zalo.name} strokeWidth={2.25} />
         </Pressable>
       </View>
@@ -357,14 +350,12 @@ export default function MessagesScreen() {
               </View>
             }
             renderItem={({ item }) => {
-              const mine = item.direction !== "in";
+              const mine = item.senderId === me;
               return (
                 <View style={[styles.bubbleRow, mine ? styles.bubbleRowOut : styles.bubbleRowIn]}>
                   <View style={[styles.bubble, mine ? styles.bubbleOut : styles.bubbleIn]}>
-                    <Text style={[styles.bubbleText, mine && styles.bubbleTextOut]}>{item.body}</Text>
-                    <Text style={[styles.bubbleTime, mine && styles.bubbleTimeOut]}>
-                      {formatBubbleTime(item.createdAt)}
-                    </Text>
+                    <Text style={[styles.bubbleText, mine && styles.bubbleTextOut]}>{item.content}</Text>
+                    <Text style={[styles.bubbleTime, mine && styles.bubbleTimeOut]}>{formatBubbleTime(item.createdAt)}</Text>
                   </View>
                 </View>
               );
@@ -373,20 +364,7 @@ export default function MessagesScreen() {
         )}
 
         <View style={styles.composerWrap}>
-          <View style={styles.dirToggle}>
-            <Pressable
-              onPress={() => setDirection("out")}
-              style={[styles.dirPill, direction === "out" && styles.dirPillOn]}
-            >
-              <Text style={[styles.dirPillText, direction === "out" && styles.dirPillTextOn]}>{t.messageAsMe}</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setDirection("in")}
-              style={[styles.dirPill, direction === "in" && styles.dirPillOn]}
-            >
-              <Text style={[styles.dirPillText, direction === "in" && styles.dirPillTextOn]}>{t.messageAsThem}</Text>
-            </Pressable>
-          </View>
+          {send.error instanceof Error ? <Text style={styles.errorLine}>{send.error.message}</Text> : null}
           <View style={styles.composer}>
             <TextInput
               value={draft}
@@ -423,7 +401,7 @@ export default function MessagesScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={[styles.root, ipad && styles.rootSplit]}>
         {showList ? listPane : null}
         {showChat ? chatPane : null}
@@ -511,7 +489,6 @@ const styles = StyleSheet.create({
   iconBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   chatHeaderText: { flex: 1, minWidth: 0 },
   chatName: { fontSize: 16, fontWeight: "700", color: zalo.name },
-  chatStatus: { fontSize: 12, color: zalo.blue, marginTop: 1 },
 
   chatList: { flex: 1 },
   chatListContent: { paddingHorizontal: 10, paddingVertical: 12 },
@@ -546,16 +523,6 @@ const styles = StyleSheet.create({
     borderTopColor: zalo.headerBorder,
     paddingBottom: 4,
   },
-  dirToggle: { flexDirection: "row", gap: 6, paddingHorizontal: 12, paddingTop: 8 },
-  dirPill: {
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    backgroundColor: zalo.searchBg,
-  },
-  dirPillOn: { backgroundColor: "#E8F1FF" },
-  dirPillText: { fontSize: 11, fontWeight: "600", color: zalo.preview },
-  dirPillTextOn: { color: zalo.blue },
   composer: {
     flexDirection: "row",
     alignItems: "flex-end",
@@ -583,6 +550,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  errorLine: { color: color.danger, fontSize: 12, paddingHorizontal: 14, paddingTop: 6 },
   sendBtnOff: { backgroundColor: "#A8C7F5" },
 
   menuBackdrop: {

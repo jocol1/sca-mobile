@@ -13,7 +13,7 @@ import { color } from "../lib/theme";
 import type { ScaDraftField, ScaSavedField } from "../lib/types";
 
 export default function SourceScanScreen() {
-  const { session } = useAuth();
+  const { session, ready } = useAuth();
   const client = useQueryClient();
   const params = useLocalSearchParams<{ mode?: string }>();
   const isDoc = params.mode === "doc";
@@ -35,13 +35,14 @@ export default function SourceScanScreen() {
         "Scan";
       return saveSourceFromFields(kept, sourceText);
     },
-    onSuccess: (dossier) => {
-      void client.invalidateQueries({ queryKey: ["sca-sources"] });
+    onSuccess: (key) => {
+      void client.invalidateQueries({ queryKey: ["sca", "sources"] });
       void client.invalidateQueries({ queryKey: ["sca-dashboard"] });
-      router.replace(`/source-contact/${dossier.id}`);
+      router.replace(`/source-contact/${encodeURIComponent(key)}`);
     },
   });
 
+  if (!ready) return null;
   if (!session) return <Redirect href="/login" />;
 
   async function runExtract(base64: string, mimeType: string, uri: string) {

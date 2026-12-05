@@ -195,3 +195,10 @@ Màn cũ gọi cột `stage` / bảng `sca_threads` không còn. Đã làm:
 - Sửa lệch giờ cuộc hẹn (lưu giờ UTC vào ô giờ máy); lỗi AI hiện đúng thông báo của server.
 - Ẩn công tắc Ngôn ngữ / Nhắc lịch trong Cài đặt vì bấm không đổi gì (T6.17).
 - Thử trên web + Supabase local; chưa thử Android thật, chưa thử ghi trên production.
+
+## 2026-12-05 — Mở lại Danh bạ + Tin nhắn
+- Danh bạ chạy trên sca-api `/sai/*` (`lib/sca/sources.ts`): danh sách, chi tiết thêm/sửa/xóa, nâng Smart, quét trùng; nhấn giữ để chọn nhiều (chọn tất cả, xóa/nâng hàng loạt).
+- Nhập CSV/VCF/Excel một lần qua `/sai/integrations/import`; ghi chú qua `/sai/notes`; scan lưu thành liên hệ.
+- Google Contacts: token giữ trên máy chủ; route GET công khai `/sai/integrations/google/callback` chỉ chuyển `code` về app (state chỉ nhận `sca://`, `exp://`, localhost). Cần deploy sca-api + secret GOOGLE_CLIENT_ID/SECRET trước khi dùng trên bản thật.
+- Tin nhắn: DM thật trên bảng `rooms` (`lib/sca/chat.ts`), realtime.
+- Đã thử trên dữ liệu thật: tạo 3 liên hệ thử, sửa, chọn tất cả, xóa — đã dọn sạch. Chưa thử nâng Smart và Google trên bản thật.

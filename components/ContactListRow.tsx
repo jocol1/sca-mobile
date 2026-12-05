@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Star } from "lucide-react-native";
+import { Check, Star } from "lucide-react-native";
 import { dossierHeadline, dossierMeta, initialsOf } from "../lib/sca/core/person";
 import { asCoreDossier } from "../lib/types";
 import { color } from "../lib/theme";
@@ -24,9 +24,12 @@ export function ContactListRow({
   badge,
   onPress,
   onLongPress,
+  selected,
 }: {
   dossier: ScaDossier;
   badge?: string;
+  /** `undefined` = not in select mode; boolean shows the tick box. */
+  selected?: boolean;
   onPress: () => void;
   onLongPress?: () => void;
 }) {
@@ -41,8 +44,14 @@ export function ContactListRow({
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={280}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={({ pressed }) => [styles.row, (pressed || selected) && styles.rowPressed]}
+      accessibilityState={selected === undefined ? undefined : { checked: selected }}
     >
+      {selected !== undefined ? (
+        <View style={[styles.tick, selected && styles.tickOn]}>
+          {selected ? <Check size={14} color={color.white} strokeWidth={3} /> : null}
+        </View>
+      ) : null}
       <View style={styles.avatarWrap}>
         <View style={[styles.avatar, { backgroundColor: tone.bg }]}>
           <Text style={[styles.avatarText, { color: tone.fg }]}>{initialsOf(headline)}</Text>
@@ -83,6 +92,16 @@ const styles = StyleSheet.create({
     borderBottomColor: color.line,
   },
   rowPressed: { backgroundColor: color.slate50 },
+  tick: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: color.slate200,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tickOn: { backgroundColor: color.blue700, borderColor: color.blue700 },
   avatarWrap: { position: "relative" },
   avatar: {
     width: 44,

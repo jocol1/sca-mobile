@@ -31,7 +31,7 @@ function clientSecret(): string {
   return secret;
 }
 
-export function buildGoogleAuthUrl(origin: string): string {
+export function buildGoogleAuthUrl(origin: string, state?: string): string {
   const redirect = `${origin.replace(/\/$/, "")}/sai/integrations/google/callback`;
   const params = new URLSearchParams({
     client_id: clientId(),
@@ -41,6 +41,7 @@ export function buildGoogleAuthUrl(origin: string): string {
     access_type: "offline",
     prompt: "select_account consent",
   });
+  if (state) params.set("state", state);
   return `${AUTH_URL}?${params.toString()}`;
 }
 

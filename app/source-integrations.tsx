@@ -9,7 +9,8 @@ import { color } from "../lib/theme";
 
 /** Giống trang Tích hợp (/smart-contact/integrations) trên web SCA. */
 export default function SourceIntegrationsScreen() {
-  const { session } = useAuth();
+  const { session, ready } = useAuth();
+  if (!ready) return null;
   if (!session) return <Redirect href="/login" />;
 
   return (

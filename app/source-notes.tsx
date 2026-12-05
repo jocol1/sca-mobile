@@ -20,7 +20,7 @@ import { t } from "../lib/strings";
 import { color } from "../lib/theme";
 
 export default function SourceNotesScreen() {
-  const { session } = useAuth();
+  const { session, ready } = useAuth();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["sca-notes"], queryFn: listNotes });
   const [editor, setEditor] = useState<Partial<ScaNote> | null>(null);
@@ -45,16 +45,17 @@ export default function SourceNotesScreen() {
 
   const convert = useMutation({
     mutationFn: convertNoteToSource,
-    onSuccess: async (dossier) => {
+    onSuccess: async (key) => {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["sca-notes"] }),
-        qc.invalidateQueries({ queryKey: ["sca-sources"] }),
+        qc.invalidateQueries({ queryKey: ["sca", "sources"] }),
         qc.invalidateQueries({ queryKey: ["sca-dashboard"] }),
       ]);
-      router.replace(`/source-contact/${dossier.id}`);
+      router.replace(`/source-contact/${encodeURIComponent(key)}`);
     },
   });
 
+  if (!ready) return null;
   if (!session) return <Redirect href="/login" />;
 
   return (

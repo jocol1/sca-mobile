@@ -34,7 +34,7 @@ const VCF_TYPES = ["text/vcard", "text/x-vcard", "text/plain", "application/octe
 type FieldKey = Exclude<ImportFieldKey, "skip">;
 
 export default function SourceImportScreen() {
-  const { session } = useAuth();
+  const { session, ready } = useAuth();
   const client = useQueryClient();
   const params = useLocalSearchParams<{ kind?: string }>();
   const isVcf = params.kind === "vcf";
@@ -51,13 +51,13 @@ export default function SourceImportScreen() {
       if (!picked) throw new Error("Chọn file trước.");
       if (isVcf) return importContactsFile(picked.uri, picked.name);
       if (!csvText || !map) throw new Error("Chưa map cột.");
-      return importCsvWithMap(csvText, map, (done, total) => setProgress({ done, total }));
+      return importCsvWithMap(csvText, map, picked.name);
     },
     onSuccess: async (count) => {
       setResult(`Đã nhập ${count} Contact Source từ ${picked?.name ?? "file"}.`);
       setProgress(null);
       await Promise.all([
-        client.invalidateQueries({ queryKey: ["sca-sources"] }),
+        client.invalidateQueries({ queryKey: ["sca", "sources"] }),
         client.invalidateQueries({ queryKey: ["sca-dashboard"] }),
       ]);
     },
@@ -66,6 +66,7 @@ export default function SourceImportScreen() {
 
   const fieldKeys = useMemo(() => Object.keys(IMPORT_FIELD_LABELS) as FieldKey[], []);
 
+  if (!ready) return null;
   if (!session) return <Redirect href="/login" />;
 
   async function pickFile() {

@@ -1,221 +1,111 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { Redirect, router } from "expo-router";
-import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ScreenHeader } from "../components/ScreenHeader";
 import { useAuth } from "../lib/auth";
-import { GOOGLE_OAUTH_CLIENT_ID } from "../lib/config";
-import { GOOGLE_CONTACTS_REDIRECT, mapOAuthError } from "../lib/oauth";
-import {
-  deleteGoogleAccount,
-  listGoogleAccounts,
-  syncGoogleContacts,
-  upsertGoogleAccount,
-  type GoogleSyncProgress,
-} from "../lib/sourceHub";
+import { connectGoogleAccount, deleteGoogleAccount, listGoogleAccounts, syncGoogleAccount } from "../lib/sourceHub";
 import { t } from "../lib/strings";
 import { color } from "../lib/theme";
 
+// Web: the Google popup lands back on this route and hands its URL to the opener.
 WebBrowser.maybeCompleteAuthSession();
 
-const discovery = {
-  authorizationEndpoint: "https://accounts.google.com/o/oauth2/v2/auth",
-  tokenEndpoint: "https://oauth2.googleapis.com/token",
-};
+const GOOGLE_KEY = ["sca", "google"] as const;
 
-const SCOPES = [
-  "openid",
-  "profile",
-  "email",
-  "https://www.googleapis.com/auth/contacts.readonly",
-];
+function googleErrorText(err: unknown): string {
+  const raw = err instanceof Error ? err.message : "";
+  if (/GOOGLE_CLIENT_(ID|SECRET) is not configured/.test(raw)) return "Máy chủ chưa cấu hình Google (thiếu Client ID/Secret).";
+  return raw || "Google lỗi.";
+}
 
+/** Đồng bộ danh bạ Google (web integrations): token giữ trên máy chủ, app chỉ mở trang đồng ý. */
 export default function SourceGoogleScreen() {
-  const { session } = useAuth();
+  const { session, ready } = useAuth();
   const qc = useQueryClient();
   const [status, setStatus] = useState<string | null>(null);
-  const [progress, setProgress] = useState<GoogleSyncProgress | null>(null);
-  const accounts = useQuery({ queryKey: ["sca-google"], queryFn: listGoogleAccounts });
+  const accounts = useQuery({ queryKey: GOOGLE_KEY, queryFn: listGoogleAccounts, enabled: Boolean(session) });
 
-  const [request, response, promptAsync] = AuthSession.useAuthRequest(
-    {
-      clientId: GOOGLE_OAUTH_CLIENT_ID,
-      scopes: SCOPES,
-      redirectUri: GOOGLE_CONTACTS_REDIRECT,
-      responseType: AuthSession.ResponseType.Code,
-      usePKCE: true,
-      extraParams: {
-        include_granted_scopes: "true",
-        prompt: "consent",
-        access_type: "offline",
-      },
-    },
-    discovery,
-  );
-
-  useEffect(() => {
-    if (!response) return;
-    if (response.type !== "success") {
-      if (response.type === "error") setStatus(mapOAuthError(response.error?.message) || "Google bị hủy.");
-      return;
-    }
-    const code = response.params.code;
-    if (!code || !request?.codeVerifier) {
-      // Fallback implicit-style token if provider still returns access_token
-      const accessToken =
-        response.authentication?.accessToken || (response.params as { access_token?: string }).access_token;
-      if (!accessToken) {
-        setStatus(mapOAuthError("unauthorized_client"));
-        return;
-      }
-      void saveToken({
-        accessToken,
-        refreshToken: response.authentication?.refreshToken,
-        expiresIn: Number(response.authentication?.expiresIn || 3600),
-      });
-      return;
-    }
-
-    void (async () => {
-      try {
-        setStatus("Đang đổi mã Google…");
-        const token = await AuthSession.exchangeCodeAsync(
-          {
-            clientId: GOOGLE_OAUTH_CLIENT_ID,
-            code,
-            redirectUri: GOOGLE_CONTACTS_REDIRECT,
-            extraParams: { code_verifier: request.codeVerifier ?? "" },
-          },
-          discovery,
-        );
-        await saveToken({
-          accessToken: token.accessToken,
-          refreshToken: token.refreshToken,
-          expiresIn: Number(token.expiresIn || 3600),
-        });
-      } catch (err) {
-        setStatus(err instanceof Error ? err.message : "Đổi mã Google thất bại.");
-      }
-    })();
-
-    async function saveToken(input: {
-      accessToken: string;
-      refreshToken?: string | null;
-      expiresIn: number;
-    }) {
-      setStatus("Đang lưu tài khoản…");
-      const me = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
-        headers: { Authorization: `Bearer ${input.accessToken}` },
-      }).then((r) => r.json());
-      const email = String(me.email || "").trim();
-      if (!email) throw new Error("Google không trả email.");
-      await upsertGoogleAccount({
-        email,
-        accessToken: input.accessToken,
-        refreshToken: input.refreshToken || undefined,
-        expiresAt: new Date(Date.now() + input.expiresIn * 1000).toISOString(),
-      });
-      await qc.invalidateQueries({ queryKey: ["sca-google"] });
-      setStatus(
-        input.refreshToken
-          ? `Đã kết nối ${email} (có refresh token).`
-          : `Đã kết nối ${email}. Token sẽ hết hạn — kết nối lại khi sync lỗi.`,
-      );
-    }
-  }, [response, request, qc]);
+  async function refreshSources() {
+    await qc.invalidateQueries({ queryKey: ["sca", "sources"] });
+  }
 
   const sync = useMutation({
-    mutationFn: (id: string) =>
-      syncGoogleContacts(id, (p) => {
-        setProgress({ ...p });
-      }),
+    mutationFn: (id?: string) => syncGoogleAccount(id),
     onSuccess: async (result) => {
-      setProgress(null);
-      setStatus(
-        `Đã kéo ${result.fetched} liên hệ Google → nhập mới ${result.imported}, bỏ qua trùng/thiếu tên ${result.skipped}.`,
-      );
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["sca-sources"] }),
-        qc.invalidateQueries({ queryKey: ["sca-dashboard"] }),
-      ]);
+      setStatus(`Đã quét ${result.scanned} liên hệ Google, nhập mới ${result.imported}.`);
+      await Promise.all([refreshSources(), qc.invalidateQueries({ queryKey: GOOGLE_KEY })]);
     },
-    onError: (err) => {
-      setProgress(null);
-      setStatus(err instanceof Error ? err.message : "Đồng bộ lỗi.");
+    onError: (err) => setStatus(googleErrorText(err)),
+  });
+
+  const connect = useMutation({
+    mutationFn: connectGoogleAccount,
+    onMutate: () => setStatus(null),
+    onSuccess: async (email) => {
+      if (!email) {
+        setStatus("Đã hủy kết nối Google.");
+        return;
+      }
+      setStatus(`Đã kết nối ${email}. Đang đồng bộ…`);
+      await qc.invalidateQueries({ queryKey: GOOGLE_KEY });
+      sync.mutate(undefined);
     },
+    onError: (err) => setStatus(googleErrorText(err)),
   });
 
   const disconnect = useMutation({
     mutationFn: deleteGoogleAccount,
     onSuccess: async () => {
       setStatus("Đã ngắt kết nối.");
-      await qc.invalidateQueries({ queryKey: ["sca-google"] });
+      await qc.invalidateQueries({ queryKey: GOOGLE_KEY });
     },
+    onError: (err) => setStatus(googleErrorText(err)),
   });
 
+  if (!ready) return null;
   if (!session) return <Redirect href="/login" />;
-
-  const progressLabel = progress
-    ? progress.phase === "fetch"
-      ? `Đang tải từ Google… ${progress.done}`
-      : `Đang nhập Source… ${progress.done}/${progress.total || "?"}`
-    : null;
+  const busy = connect.isPending || sync.isPending;
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <ScreenHeader title={t.sourceGoogleTitle} onBack={() => router.back()} />
+      <ScreenHeader title={t.sourceGoogleTitle} onBack={() => (router.canGoBack() ? router.back() : router.replace("/sources" as never))} />
       <View style={styles.body}>
         <Text style={styles.hint}>{t.sourceGoogleHint}</Text>
-        <Pressable
-          style={[styles.primary, !request && styles.off]}
-          disabled={!request}
-          onPress={() => {
-            setStatus(null);
-            void promptAsync({ showInRecents: true });
-          }}
-        >
-          <Text style={styles.primaryText}>{t.sourceGoogleConnect}</Text>
+        <Pressable style={[styles.primary, busy && styles.off]} disabled={busy} onPress={() => connect.mutate()}>
+          <Text style={styles.primaryText}>{connect.isPending ? "Đang mở Google…" : t.sourceGoogleConnect}</Text>
         </Pressable>
-
         {accounts.isLoading ? <ActivityIndicator color={color.leaf} /> : null}
-        {(accounts.data ?? []).length === 0 && !accounts.isLoading ? (
+        {accounts.isError ? <Text style={styles.status}>{googleErrorText(accounts.error)}</Text> : null}
+        {(accounts.data ?? []).length === 0 && !accounts.isLoading && !accounts.isError ? (
           <Text style={styles.empty}>{t.sourceGoogleEmpty}</Text>
         ) : null}
-
         {(accounts.data ?? []).map((acc) => (
           <View key={acc.id} style={styles.card}>
             <Text style={styles.email}>{acc.email}</Text>
-            {acc.expiresAt ? (
-              <Text style={styles.meta}>Token hết hạn: {new Date(acc.expiresAt).toLocaleString()}</Text>
-            ) : null}
+            <Text style={styles.meta}>
+              {acc.lastSyncedAt
+                ? `Đồng bộ lần cuối: ${new Date(acc.lastSyncedAt).toLocaleString()} · ${acc.contactsCount} liên hệ`
+                : "Chưa đồng bộ"}
+            </Text>
             <View style={styles.row}>
-              <Pressable
-                style={styles.leafBtn}
-                disabled={sync.isPending}
-                onPress={() => {
-                  setStatus(null);
-                  setProgress(null);
-                  sync.mutate(acc.id);
-                }}
-              >
+              <Pressable style={styles.leafBtn} disabled={busy} onPress={() => sync.mutate(acc.id)}>
                 <Text style={styles.leafText}>{sync.isPending ? "Đang đồng bộ…" : t.sourceGoogleSync}</Text>
               </Pressable>
-              <Pressable onPress={() => disconnect.mutate(acc.id)} disabled={sync.isPending}>
+              <Pressable onPress={() => disconnect.mutate(acc.id)} disabled={busy}>
                 <Text style={styles.danger}>{t.sourceGoogleDisconnect}</Text>
               </Pressable>
             </View>
-            {progressLabel && sync.isPending ? (
+            {sync.isPending ? (
               <View style={styles.progressBox}>
                 <ActivityIndicator size="small" color={color.leaf} />
-                <Text style={styles.progressText}>{progressLabel}</Text>
+                <Text style={styles.progressText}>Đang tải danh bạ Google…</Text>
               </View>
             ) : null}
           </View>
         ))}
-
         {status ? <Text style={styles.status}>{status}</Text> : null}
       </View>
     </SafeAreaView>
