@@ -49,7 +49,14 @@ export type ChatMessage = { role: "system" | "user" | "assistant"; content: stri
 
 export type ChatTool = { name: string; description: string; parameters: Record<string, unknown> };
 
-export type ToolCall = { id: string; name: string; arguments: Record<string, unknown>; raw?: unknown };
+export type ToolCall = {
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+  raw?: unknown;
+  /** Gemini 3 `thoughtSignature` on a functionCall part; must be sent back with the call or Gemini refuses the next turn. */
+  thoughtSignature?: string;
+};
 
 export type AgentMessage =
   | { role: "system"; content: string }
@@ -193,13 +200,13 @@ export function isRetryableAiError(err: unknown): boolean {
 export function formatAiProviderError(err: unknown, model?: Pick<ScaResolvedModel, "providerLabel" | "modelKey">): string {
   const status = httpStatusFromError(err);
   const raw = redactSecrets(err instanceof Error ? err.message : String(err));
-  if (/từ chối API key|Admin → Smart Contact AI|đang quá tải hoặc hết quota|hết thời gian chờ/.test(raw)) return raw;
+  if (/từ chối API key|trang Admin → AI|đang quá tải hoặc hết quota|hết thời gian chờ/.test(raw)) return raw;
   const label = model ? `${model.providerLabel} (${model.modelKey})` : "Nhà cung cấp AI";
   if (status === 401 || status === 403 || /unauthorized|invalid api key|incorrect api key|permission_denied/i.test(raw)) {
-    return `${label} từ chối API key (HTTP ${status ?? 401}). Vào Admin → Smart Contact AI → Giai đoạn AI, chọn đúng model rồi lưu API key của nhà cung cấp đó.`;
+    return `${label} từ chối API key (HTTP ${status ?? 401}). Vào trang Admin → AI, kiểm tra API key của nhà cung cấp đó rồi lưu lại.`;
   }
   if (status === 404 || /model[_\s-]?not[_\s-]?found|404 status code/i.test(raw)) {
-    return `${label} không tồn tại trên nhà cung cấp (HTTP 404). Model này có thể đã bị gỡ. Vào Admin → Smart Contact AI → Giai đoạn AI chọn model còn hoạt động (Gemini: 2.5 Flash / 2.5 Pro / 3.6 Flash).`;
+    return `${label} không tồn tại trên nhà cung cấp (HTTP 404). Model này có thể đã bị gỡ. Vào trang Admin → AI, sửa ô Model thành tên model đang có trong trang của nhà cung cấp (ví dụ Google AI Studio) rồi lưu.`;
   }
   if (status === 429 || /rate limit/i.test(raw)) {
     return `${label} đang quá tải hoặc hết quota (HTTP ${status ?? 429}). Thử lại sau hoặc chọn model dự phòng.`;
@@ -598,7 +605,10 @@ function toGemini(messages: AgentMessage[]): { system: string; contents: JsonRec
       const parts: JsonRecord[] = [];
       if (message.content) parts.push({ text: message.content });
       for (const call of message.toolCalls ?? []) {
-        parts.push({ functionCall: { name: call.name, args: call.arguments } });
+        parts.push({
+          functionCall: { name: call.name, args: call.arguments },
+          ...(call.thoughtSignature ? { thoughtSignature: call.thoughtSignature } : {}),
+        });
       }
       if (parts.length) contents.push({ role: "model", parts });
       continue;
@@ -647,6 +657,7 @@ async function geminiChat(
       name: String(call.name),
       arguments: asObject(call.args),
       raw: asObject(part).functionCall,
+      ...(typeof asObject(part).thoughtSignature === "string" ? { thoughtSignature: String(asObject(part).thoughtSignature) } : {}),
     }];
   });
   return { text, toolCalls, ...tokensOf(json, "promptTokenCount", "candidatesTokenCount") };
