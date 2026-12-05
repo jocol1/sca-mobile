@@ -263,7 +263,7 @@ export default function SourcesScreen() {
                 <Text style={styles.emptyTitle}>{t.sourcesEmpty}</Text>
                 <Text style={styles.emptyHint}>{t.sourcesEmptyHint}</Text>
                 <View style={styles.emptyActions}>
-                  <Pressable style={styles.primaryBtn} onPress={() => router.push("/source-contact/new" as never)}>
+                  <Pressable style={styles.primaryBtn} onPress={() => router.push("/add")}>
                     <UserPlus size={16} color={color.white} />
                     <Text style={styles.primaryText}>{t.addContact}</Text>
                   </Pressable>

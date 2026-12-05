@@ -28,7 +28,7 @@ type MenuItem = {
 
 /** Giống DirectoryAddMenu trên web SCA Contact Source. */
 const SOURCE_ITEMS: MenuItem[] = [
-  { key: "manual", label: t.sourceAddManual, Icon: Plus, href: "/source-contact/new" },
+  { key: "manual", label: t.sourceAddManual, Icon: Plus, href: "/add" },
   { key: "scan", label: t.sourceScanCard, Icon: ScanLine, href: { pathname: "/source-scan", params: { mode: "card" } } },
   { key: "notes", label: t.sourceNotes, Icon: ListPlus, href: "/source-notes" },
   {
@@ -45,7 +45,7 @@ const SOURCE_ITEMS: MenuItem[] = [
 
 /** Smart Contact (/sca): thêm hồ sơ + AI; import nếu cần. */
 const SMART_ITEMS: MenuItem[] = [
-  { key: "manual", label: t.sourceAddManual, Icon: Plus, href: { pathname: "/add", params: { stage: "smart" } } },
+  { key: "manual", label: t.sourceAddManual, Icon: Plus, href: "/add" },
   { key: "ai", label: t.sourceAiQuick, Icon: Sparkles, href: "/smart-input" },
   { key: "chat", label: "Chat AI", Icon: Sparkles, href: "/chat-ai" },
   { key: "scan", label: t.sourceScanCard, Icon: ScanLine, href: { pathname: "/source-scan", params: { mode: "card" } } },
