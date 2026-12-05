@@ -5,6 +5,23 @@ import { fromSca } from "./untyped.ts";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo";
+/** Google's refusal in words the user can act on (the raw "People API list failed" said nothing). */
+export async function peopleErrorText(response: Response): Promise<string> {
+  const body = (await response.json().catch(() => null)) as
+    | { error?: { status?: string; message?: string; details?: Array<{ reason?: string }> } }
+    | null;
+  const reason = body?.error?.details?.find((item) => item.reason)?.reason ?? "";
+  const status = body?.error?.status ?? "";
+  if (reason === "SERVICE_DISABLED" || reason === "ACCESS_NOT_CONFIGURED") {
+    return "Google Cloud chưa bật People API cho project này. Bật People API rồi đợi vài phút và đồng bộ lại.";
+  }
+  if (reason === "ACCESS_TOKEN_SCOPE_INSUFFICIENT" || status === "PERMISSION_DENIED") {
+    return "Chưa cho phép xem danh bạ Google. Ngắt kết nối, kết nối lại và tick quyền xem danh bạ.";
+  }
+  if (response.status === 401) return "Phiên Google đã hết hạn. Ngắt kết nối rồi kết nối lại.";
+  return `Google từ chối đọc danh bạ (${response.status}${status ? ` ${status}` : ""}).`;
+}
+
 const PEOPLE_URL = "https://people.googleapis.com/v1/people/me/connections";
 const SCOPES = ["https://www.googleapis.com/auth/contacts.readonly", "openid", "email", "profile"];
 const PAGE_SIZE = 40;
@@ -169,7 +186,7 @@ export async function syncGoogleContacts(
       pageSize: String(PAGE_SIZE),
     });
     const response = await fetch(`${PEOPLE_URL}?${params.toString()}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!response.ok) throw new Error("People API list failed");
+    if (!response.ok) throw new Error(await peopleErrorText(response));
     const body = (await response.json()) as { connections?: Array<Record<string, unknown>> };
     const people = body.connections ?? [];
     scanned += people.length;
