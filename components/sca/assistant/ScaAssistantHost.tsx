@@ -106,6 +106,8 @@ function makeFabDrag(initial: Bounds) {
   let bounds = initial;
   let current = dropped ? clampFab(dropped.x, dropped.y, bounds) : clampFab(bounds.width - FAB - 16, bounds.height - FAB - bounds.bottom, bounds);
   let start = current;
+  /** Set once a press turns into a drag, so letting go after a drag does not open the chat. */
+  let dragged = false;
   const pos = new Animated.ValueXY(current);
   pos.addListener((value) => {
     current = value;
@@ -114,6 +116,7 @@ function makeFabDrag(initial: Bounds) {
     onMoveShouldSetPanResponderCapture: (_event, gesture) => Math.abs(gesture.dx) > 6 || Math.abs(gesture.dy) > 6,
     onPanResponderGrant: () => {
       start = current;
+      dragged = true;
     },
     onPanResponderMove: (_event, gesture) => {
       pos.setValue(clampFab(start.x + gesture.dx, start.y + gesture.dy, bounds));
@@ -131,7 +134,18 @@ function makeFabDrag(initial: Bounds) {
     bounds = next;
     pos.setValue(dropped ? clampFab(dropped.x, dropped.y, next) : clampFab(next.width - FAB - 16, next.height - FAB - next.bottom, next));
   }
-  return { pos, responder, resize, dispose: () => pos.removeAllListeners() };
+  return {
+    pos,
+    responder,
+    resize,
+    /** A new press starts clean. */
+    pressIn: () => {
+      dragged = false;
+    },
+    /** True when this press was a drag: the web still delivers the click after it. */
+    wasDrag: () => dragged,
+    dispose: () => pos.removeAllListeners(),
+  };
 }
 
 /**
@@ -150,7 +164,12 @@ function DraggableFab({ bottom, top, label, onPress }: { bottom: number; top: nu
 
   return (
     <Animated.View {...responder.panHandlers} style={[styles.fab, { transform: pos.getTranslateTransform() }]}>
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.fabInner, pressed && styles.pressed]}>
+      <Pressable
+        onPressIn={drag.pressIn}
+        onPress={() => {
+          if (!drag.wasDrag()) onPress();
+        }}
+        accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.fabInner, pressed && styles.pressed]}>
         <Image source={FAB_IMAGE} style={styles.fabImage} />
       </Pressable>
     </Animated.View>
