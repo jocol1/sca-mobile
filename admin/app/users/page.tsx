@@ -19,7 +19,14 @@ export default function UsersPage() {
   }
 
   useEffect(() => {
-    void reload().catch((err: Error) => setError(err.message));
+    let alive = true;
+    adminApi.users().then(
+      (data) => alive && setUsers(data.users),
+      (err: Error) => alive && setError(err.message),
+    );
+    return () => {
+      alive = false;
+    };
   }, []);
 
   async function onCreate(event: FormEvent) {

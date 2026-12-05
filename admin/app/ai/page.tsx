@@ -19,8 +19,7 @@ export default function AiPage() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  async function reload() {
-    const data = await adminApi.providers();
+  function show(data: Awaited<ReturnType<typeof adminApi.providers>>) {
     setExtractProvider(data.extractProvider);
     setRows(
       data.providers.map((row) => ({
@@ -31,8 +30,19 @@ export default function AiPage() {
     );
   }
 
+  async function reload() {
+    show(await adminApi.providers());
+  }
+
   useEffect(() => {
-    void reload().catch((err: Error) => setError(err.message));
+    let alive = true;
+    adminApi.providers().then(
+      (data) => alive && show(data),
+      (err: Error) => alive && setError(err.message),
+    );
+    return () => {
+      alive = false;
+    };
   }, []);
 
   function patch(id: string, next: Partial<Draft>) {
