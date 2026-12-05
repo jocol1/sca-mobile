@@ -207,3 +207,9 @@ Màn cũ gọi cột `stage` / bảng `sca_threads` không còn. Đã làm:
 - Chủ dự án tự thêm secret `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` trên Supabase và redirect URI `.../functions/v1/sca-api/sai/integrations/google/callback` trên Google Cloud.
 - Deploy `sca-api` (giữ `--no-verify-jwt`; app tự kiểm token). Kiểm tra: callback không tham số → 400, start không token → 401, "Kết nối Google" trả link accounts.google.com.
 - 2026-12-05 (lần 2): deploy lại `sca-api` — đồng bộ Google đọc hết trang (tối đa 5000), import tối đa 5000 dòng/lần, cả hai bỏ qua người trùng (SĐT/email/tên+công ty) và trả `duplicates`; lỗi People API báo rõ lý do. Kiểm tra: route công khai 400, route cần đăng nhập 401, Danh bạ trên web tải 200.
+
+## 2026-12-05 — AI bằng Gemini + deploy sca-api lần 3
+- Chủ dự án tự dán key Gemini ở trang admin `/ai`, bật Gemini, chọn Gemini làm model của app, model `gemini-3.5-flash-lite` (`gemini-2.0-flash` và `gemini-2.5-flash` Google đã gỡ cho tài khoản mới).
+- Sửa `_shared/ai.ts`: gửi lại `thoughtSignature` của Gemini 3 khi gọi tool (thiếu thì chatbot lỗi); câu báo lỗi AI chỉ đúng trang Admin → AI. Deploy lại `sca-api`.
+- Kiểm tra trên web: AI thêm nhanh tách đúng tên/SĐT/công ty/chức vụ (không lưu); chatbot trả lời bình thường sau deploy.
+- Admin: sửa 2 lỗi lint chặn `next build`, build production chạy được; chưa host.
