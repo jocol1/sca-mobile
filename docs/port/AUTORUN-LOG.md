@@ -213,3 +213,10 @@ Màn cũ gọi cột `stage` / bảng `sca_threads` không còn. Đã làm:
 - Sửa `_shared/ai.ts`: gửi lại `thoughtSignature` của Gemini 3 khi gọi tool (thiếu thì chatbot lỗi); câu báo lỗi AI chỉ đúng trang Admin → AI. Deploy lại `sca-api`.
 - Kiểm tra trên web: AI thêm nhanh tách đúng tên/SĐT/công ty/chức vụ (không lưu); chatbot trả lời bình thường sau deploy.
 - Admin: sửa 2 lỗi lint chặn `next build`, build production chạy được; chưa host.
+
+## 2026-12-07 — Chat với Smart Contact theo SĐT hoặc email
+- Người trong Smart Contact hiện ở Tin nhắn khi SĐT **hoặc** email của họ trùng một tài khoản app; khớp cả SĐT/email trong hồ sơ lẫn SĐT/email đăng nhập (trước đây chỉ khớp `profiles.phone`, mà chưa ai điền nên danh sách luôn trống). Email lấy từ bất kỳ trường nào của hồ sơ (vd "Email: …" trong ghi chú).
+- Hàm mới `sca_user_ids_by_contacts` (migration `20261207090000`), sca-api `smart-message-peers` dùng hàm này.
+- Sao lưu trước: `tmp/db-backup-predeploy-20261207-1046/` (không commit). Áp migration + deploy `sca-api` lên production.
+- Kiểm tra: hàm có trên production; endpoint không token → 401; gọi hàm khi chưa đăng nhập → `[]`. Chưa thử danh sách Tin nhắn trên giao diện (trình duyệt trong app không mở được localhost lần này).
+- Thấy anon vẫn có quyền EXECUTE trên 3 hàm tra cứu (Supabase cấp thẳng cho anon); cả 3 đã tự chặn khi chưa đăng nhập. Migration `20261207110000_sca_lookup_revoke_anon.sql` gỡ quyền anon — **chưa áp lên production**.
