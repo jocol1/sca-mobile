@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ModuleScreen } from "../../components/ModuleScreen";
+import { MyPhonesCard } from "../../components/MyPhonesCard";
 import { useAuth } from "../../lib/auth";
 import { setAppLang, useAppLang, type AppLang } from "../../lib/sca/i18n/lang";
 import { t } from "../../lib/strings";
@@ -11,7 +12,7 @@ const LANGS: { id: AppLang; label: string }[] = [
   { id: "en", label: "English" },
 ];
 
-/** Account, app language (Tiếng Việt / English, saved on this device) and sign-out. */
+/** Account, my phone numbers, app language (Tiếng Việt / English, saved on this device) and sign-out. */
 export default function SettingsScreen() {
   const { session, signOut } = useAuth();
   const lang = useAppLang();
@@ -24,6 +25,8 @@ export default function SettingsScreen() {
             <Text style={styles.section}>{t.settingsAccount}</Text>
             <Text style={styles.value}>{session?.user.email ?? session?.user.phone ?? "—"}</Text>
           </View>
+
+          <MyPhonesCard />
 
           <View style={styles.card}>
             <Text style={styles.section}>{t.settingsLanguage}</Text>

@@ -9,6 +9,7 @@ import { registerLibraryRoutes } from "./routes/library.ts";
 import { registerLookupRoutes } from "./routes/lookup.ts";
 import { registerMeetingBriefRoutes } from "./routes/meeting-brief.ts";
 import { registerMeetingHistoryRoutes } from "./routes/meeting-history.ts";
+import { registerMeRoutes } from "./routes/me.ts";
 import { registerMentionSplitRoutes } from "./routes/mention-split.ts";
 import { registerNetworkCleanupRoutes } from "./routes/network-cleanup.ts";
 import { registerOpportunityRoutes } from "./routes/opportunity.ts";
@@ -34,6 +35,7 @@ const app = createScaApp(authenticateSca, (api) => {
   registerI18nRoutes(api);
   registerPhotoRoutes(api);
   registerSaiRoutes(api);
+  registerMeRoutes(api);
 });
 
 Deno.serve((req) => app.fetch(rewriteScaRequest(req)));

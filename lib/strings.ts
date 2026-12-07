@@ -280,6 +280,22 @@ export const viStrings = {
   settingsLanguage: "Ngôn ngữ",
   settingsReminders: "Nhắc lịch trên máy",
   settingsAccount: "Tài khoản",
+  myPhonesTitle: "Số điện thoại của tôi",
+  myPhonesHint: "Người lưu số này trong Smart Contact sẽ tìm thấy và nhắn tin được với bạn.",
+  myPhonesRequiredTitle: "Thêm số điện thoại của bạn",
+  myPhonesRequiredBody: "Cần ít nhất một số điện thoại đã xác nhận để người quen tìm và nhắn tin với bạn. Mã xác nhận gửi qua WhatsApp.",
+  myPhonesAdd: "Thêm số",
+  myPhonesPrimary: "Số chính",
+  myPhonesRemove: "Xoá",
+  myPhonesRemoveAsk: "Xoá số này khỏi tài khoản?",
+  myPhonesInput: "Số điện thoại",
+  myPhonesSendCode: "Gửi mã xác nhận",
+  myPhonesCode: "Mã 6 số",
+  myPhonesConfirm: "Xác nhận",
+  myPhonesCodeSent: "Đã gửi mã tới WhatsApp của số này.",
+  myPhonesChangeNumber: "Đổi số",
+  myPhonesCancel: "Huỷ",
+  myPhonesLoadFailed: "Không tải được số điện thoại của bạn.",
 } as const;
 
 /** Texts in the chosen app language; read at render time, so a language switch shows on the next render. */

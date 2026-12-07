@@ -2,6 +2,7 @@ import { Redirect, Tabs } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { ModuleRail } from "../../components/ModuleRail";
 import { ModuleTabBar } from "../../components/ModuleTabBar";
+import { MyPhonesGate } from "../../components/MyPhonesGate";
 import { useAuth } from "../../lib/auth";
 import { useScaLayout } from "../../lib/layout";
 import { color } from "../../lib/theme";
@@ -31,12 +32,14 @@ export default function AppModuleLayout() {
     </Tabs>
   );
 
-  if (!ipad) return tabs;
+  if (!ipad) return <MyPhonesGate>{tabs}</MyPhonesGate>;
   return (
-    <View style={styles.split}>
-      <ModuleRail />
-      <View style={styles.main}>{tabs}</View>
-    </View>
+    <MyPhonesGate>
+      <View style={styles.split}>
+        <ModuleRail />
+        <View style={styles.main}>{tabs}</View>
+      </View>
+    </MyPhonesGate>
   );
 }
 
