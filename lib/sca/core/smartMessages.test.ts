@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Room } from "../vendor/roomDisplay";
 import type { ScaDossier } from "../types";
-import { emailsOfDossier, peerContactsFromDossiers, peersFromContactMatches, peersWithoutRoom, smartDmRooms } from "./smartMessages";
+import { emailsOfDossier, peerContactsFromDossiers, phonesOfDossier, peersFromContactMatches, peersWithoutRoom, smartDmRooms } from "./smartMessages";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -89,4 +89,23 @@ test("one peer per account even if two saved people point to it", () => {
   ]);
   const peers = peersFromContactMatches(rows, new Map([["0901234567", A]]), new Map([["nam@abc.vn", A]]));
   assert.equal(peers.length, 1);
+});
+
+test("reads every number in phone fields, however they are separated", () => {
+  const d: ScaDossier = {
+    ...person("d1", "Nam", { full_name: "Nam", phone: "0901 234 567, +84 912.345.678 / 0283 999 8888" }),
+  };
+  d.fields.push({ key: "phone", value: "0977111222 hoặc 0966333444", kind: "fact", excerpt: "" } as ScaDossier["fields"][number]);
+  assert.deepEqual(phonesOfDossier(d), ["0901234567", "0912345678", "02839998888", "0977111222", "0966333444"]);
+});
+
+test("splits numbers written back to back with only spaces", () => {
+  const d = person("d1", "Nam", { phone: "0901 234 567 0912 345 678" });
+  assert.deepEqual(phonesOfDossier(d), ["0901234567", "0912345678"]);
+});
+
+test("a person with several numbers matches the account on any of them", () => {
+  const rows = peerContactsFromDossiers([person("d1", "Nam", { full_name: "Nam", phone: "0901234567; 0912345678" })]);
+  const peers = peersFromContactMatches(rows, new Map([["0912345678", A]]), new Map());
+  assert.deepEqual(peers.map((peer) => peer.userId), [A]);
 });

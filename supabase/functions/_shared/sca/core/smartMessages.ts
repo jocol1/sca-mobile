@@ -52,13 +52,50 @@ export function emailsOfDossier(dossier: ScaDossier): string[] {
   return [...found];
 }
 
-export type PeerContact = { dossier: ScaDossier; phone: string | null; emails: string[] };
+const PHONE_SPLIT_RE = /[,;/|\n]|\s(?:hoặc|hoac|or|và|va|and)\s/i;
+
+/** One phone text → numbers. A chunk too long for one number is split on spaces once a number is complete. */
+function phonesOfText(text: string): string[] {
+  const out: string[] = [];
+  for (const chunk of text.split(PHONE_SPLIT_RE)) {
+    const whole = chatPhoneOf(chunk);
+    if (!whole) continue;
+    if (chunk.replace(/[^\d]/g, "").length <= 12) {
+      out.push(whole);
+      continue;
+    }
+    let current = "";
+    for (const group of chunk.split(/\s+/)) {
+      current += group.replace(/[^\d]/g, "");
+      if (current.length >= (current.startsWith("84") ? 11 : 10)) {
+        const phone = chatPhoneOf(current);
+        if (phone) out.push(phone);
+        current = "";
+      }
+    }
+    const rest = chatPhoneOf(current);
+    if (rest) out.push(rest);
+  }
+  return out;
+}
+
+/** Every number in a person's phone fields (one field can hold several: "0901…, 0912…"). */
+export function phonesOfDossier(dossier: ScaDossier): string[] {
+  const found = new Set<string>();
+  for (const field of dossier.fields ?? []) {
+    if (field.key !== "phone") continue;
+    for (const phone of phonesOfText(String(field.value ?? ""))) found.add(phone);
+  }
+  return [...found];
+}
+
+export type PeerContact = { dossier: ScaDossier; phones: string[]; emails: string[] };
 
 /** Phone and emails of each saved person, for finding who has an app account. */
 export function peerContactsFromDossiers(dossiers: ScaDossier[]): PeerContact[] {
   return dossiers
-    .map((dossier) => ({ dossier, phone: chatPhoneOf(dossierMeta(dossier).phone), emails: emailsOfDossier(dossier) }))
-    .filter((row) => row.phone || row.emails.length > 0);
+    .map((dossier) => ({ dossier, phones: phonesOfDossier(dossier), emails: emailsOfDossier(dossier) }))
+    .filter((row) => row.phones.length > 0 || row.emails.length > 0);
 }
 
 /** Saved people whose phone or email belongs to an app account: one peer per account. */
@@ -71,7 +108,7 @@ export function peersFromContactMatches(
   const out: SmartMessagePeer[] = [];
   for (const row of rows) {
     const userId =
-      (row.phone ? userIdByPhone.get(row.phone) : undefined) ??
+      row.phones.map((phone) => userIdByPhone.get(phone)).find(Boolean) ??
       row.emails.map((email) => userIdByEmail.get(email)).find(Boolean);
     if (!userId || seen.has(userId)) continue;
     seen.add(userId);

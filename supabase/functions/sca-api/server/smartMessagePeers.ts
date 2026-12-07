@@ -11,7 +11,7 @@ export async function listSmartMessagePeers(
   const rows = peerContactsFromDossiers(await listScaDossiers(client, ownerId));
   const { byPhone, byEmail } = await findUserIdsByContacts(
     client,
-    rows.flatMap((row) => (row.phone ? [row.phone] : [])),
+    rows.flatMap((row) => row.phones),
     rows.flatMap((row) => row.emails),
     ownerId,
   );
