@@ -41,6 +41,45 @@ export function peerPhonesFromDossiers(dossiers: ScaDossier[]): { dossier: ScaDo
   return out;
 }
 
+const EMAIL_RE = /[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[a-z]{2,}/gi;
+
+/** Emails written anywhere in a person's fields (Smart Contact keeps them in notes, e.g. "Email: a@b.vn"). */
+export function emailsOfDossier(dossier: ScaDossier): string[] {
+  const found = new Set<string>();
+  for (const field of dossier.fields ?? []) {
+    for (const match of String(field.value ?? "").match(EMAIL_RE) ?? []) found.add(match.toLowerCase());
+  }
+  return [...found];
+}
+
+export type PeerContact = { dossier: ScaDossier; phone: string | null; emails: string[] };
+
+/** Phone and emails of each saved person, for finding who has an app account. */
+export function peerContactsFromDossiers(dossiers: ScaDossier[]): PeerContact[] {
+  return dossiers
+    .map((dossier) => ({ dossier, phone: chatPhoneOf(dossierMeta(dossier).phone), emails: emailsOfDossier(dossier) }))
+    .filter((row) => row.phone || row.emails.length > 0);
+}
+
+/** Saved people whose phone or email belongs to an app account: one peer per account. */
+export function peersFromContactMatches(
+  rows: PeerContact[],
+  userIdByPhone: Map<string, string>,
+  userIdByEmail: Map<string, string>,
+): SmartMessagePeer[] {
+  const seen = new Set<string>();
+  const out: SmartMessagePeer[] = [];
+  for (const row of rows) {
+    const userId =
+      (row.phone ? userIdByPhone.get(row.phone) : undefined) ??
+      row.emails.map((email) => userIdByEmail.get(email)).find(Boolean);
+    if (!userId || seen.has(userId)) continue;
+    seen.add(userId);
+    out.push({ dossierId: row.dossier.id, name: dossierHeadline(row.dossier), userId });
+  }
+  return out;
+}
+
 export function peersFromPhoneMap(
   rows: { dossier: ScaDossier; phone: string }[],
   userIdByPhone: Map<string, string>,

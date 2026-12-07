@@ -37,3 +37,31 @@ export async function findUserIdsByPhones(
   }
   return out;
 }
+
+/** Phones and emails of saved people → app account ids (account phone/email, profile or sign-in). */
+export async function findUserIdsByContacts(
+  client: SupabaseClient,
+  phones: string[],
+  emails: string[],
+  exceptUserId: string,
+): Promise<{ byPhone: Map<string, string>; byEmail: Map<string, string> }> {
+  const byPhone = new Map<string, string>();
+  const byEmail = new Map<string, string>();
+  const phoneList = [...new Set(phones.map((phone) => chatPhoneOf(phone)).filter((phone): phone is string => Boolean(phone)))];
+  const emailList = [...new Set(emails.map((email) => email.trim().toLowerCase()).filter((email) => email.includes("@")))];
+  if (phoneList.length === 0 && emailList.length === 0) return { byPhone, byEmail };
+  const { data, error } = await client.rpc("sca_user_ids_by_contacts", { phones: phoneList, emails: emailList });
+  if (error) throw error;
+  for (const row of (data ?? []) as { kind?: unknown; match_key?: unknown; user_id?: unknown }[]) {
+    const id = typeof row.user_id === "string" ? row.user_id : "";
+    const key = typeof row.match_key === "string" ? row.match_key : "";
+    if (!id || !key || id === exceptUserId) continue;
+    if (row.kind === "phone") {
+      const phone = chatPhoneOf(key);
+      if (phone && !byPhone.has(phone)) byPhone.set(phone, id);
+    } else if (row.kind === "email" && !byEmail.has(key)) {
+      byEmail.set(key, id);
+    }
+  }
+  return { byPhone, byEmail };
+}

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Room } from "../vendor/roomDisplay";
-import { peersWithoutRoom, smartDmRooms } from "./smartMessages";
+import type { ScaDossier } from "../types";
+import { emailsOfDossier, peerContactsFromDossiers, peersFromContactMatches, peersWithoutRoom, smartDmRooms } from "./smartMessages";
 
 const ME = "11111111-1111-4111-8111-111111111111";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -52,4 +53,40 @@ test("lists Smart people who do not have a DM yet", () => {
     peersWithoutRoom(peers, [dm("r1", A)], ME).map((peer) => peer.name),
     ["Lan"],
   );
+});
+
+function person(id: string, name: string, fields: Record<string, string>): ScaDossier {
+  return {
+    id,
+    displayName: name,
+    sourceText: "",
+    createdAt: "2026-12-07T00:00:00Z",
+    fields: Object.entries(fields).map(([key, value]) => ({ key, value, kind: "fact", excerpt: "" })) as ScaDossier["fields"],
+  };
+}
+
+test("reads emails written in any field, lowercased", () => {
+  const d = person("d1", "Nam", { personal_note: "Email: Nam.Tran@ABC.vn, gọi sau 5h", full_name: "Nam" });
+  assert.deepEqual(emailsOfDossier(d), ["nam.tran@abc.vn"]);
+});
+
+test("a saved person is a chat peer when phone or email matches an account", () => {
+  const rows = peerContactsFromDossiers([
+    person("d1", "Nam", { full_name: "Nam", phone: "+84 901 234 567" }),
+    person("d2", "Lan", { full_name: "Lan", personal_note: "Email: lan@x.vn" }),
+    person("d3", "Hà", { full_name: "Hà", phone: "0988000111" }),
+    person("d4", "Không liên lạc", { full_name: "Không liên lạc" }),
+  ]);
+  assert.equal(rows.length, 3);
+  const peers = peersFromContactMatches(rows, new Map([["0901234567", A]]), new Map([["lan@x.vn", B]]));
+  assert.deepEqual(peers.map((peer) => [peer.dossierId, peer.userId]), [["d1", A], ["d2", B]]);
+});
+
+test("one peer per account even if two saved people point to it", () => {
+  const rows = peerContactsFromDossiers([
+    person("d1", "Nam", { full_name: "Nam", phone: "0901234567" }),
+    person("d2", "Nam (công ty)", { full_name: "Nam", personal_note: "Email: nam@abc.vn" }),
+  ]);
+  const peers = peersFromContactMatches(rows, new Map([["0901234567", A]]), new Map([["nam@abc.vn", A]]));
+  assert.equal(peers.length, 1);
 });
