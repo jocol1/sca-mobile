@@ -219,4 +219,4 @@ Màn cũ gọi cột `stage` / bảng `sca_threads` không còn. Đã làm:
 - Hàm mới `sca_user_ids_by_contacts` (migration `20261207090000`), sca-api `smart-message-peers` dùng hàm này.
 - Sao lưu trước: `tmp/db-backup-predeploy-20261207-1046/` (không commit). Áp migration + deploy `sca-api` lên production.
 - Kiểm tra: hàm có trên production; endpoint không token → 401; gọi hàm khi chưa đăng nhập → `[]`. Chưa thử danh sách Tin nhắn trên giao diện (trình duyệt trong app không mở được localhost lần này).
-- Thấy anon vẫn có quyền EXECUTE trên 3 hàm tra cứu (Supabase cấp thẳng cho anon); cả 3 đã tự chặn khi chưa đăng nhập. Migration `20261207110000_sca_lookup_revoke_anon.sql` gỡ quyền anon — **chưa áp lên production**.
+- Thấy anon vẫn có quyền EXECUTE trên 3 hàm tra cứu (Supabase cấp thẳng cho anon); cả 3 đã tự chặn khi chưa đăng nhập. Migration `20261207110000_sca_lookup_revoke_anon.sql` gỡ quyền anon — đã áp lên production cùng ngày: anon gọi → 401; authenticated + service_role vẫn gọi được (chỉ sca-api gọi, bằng phiên người dùng).
