@@ -222,3 +222,12 @@ Màn cũ gọi cột `stage` / bảng `sca_threads` không còn. Đã làm:
 - Thấy anon vẫn có quyền EXECUTE trên 3 hàm tra cứu (Supabase cấp thẳng cho anon); cả 3 đã tự chặn khi chưa đăng nhập. Migration `20261207110000_sca_lookup_revoke_anon.sql` gỡ quyền anon — đã áp lên production cùng ngày: anon gọi → 401; authenticated + service_role vẫn gọi được (chỉ sca-api gọi, bằng phiên người dùng).
 - 2026-12-07 (sau): một người nhiều SĐT khớp theo bất kỳ số nào — đọc mọi ô `phone`, tách số theo `,` `;` `/` xuống dòng, "hoặc"/"và", hoặc số viết liền chỉ cách khoảng trắng. Không lấy số trong ghi chú (dễ là số người khác). Deploy lại `sca-api`; endpoint không token → 401.
 - 2026-12-07 (sau): chatbot chỉ lọc trùng trong Smart (`find_smart_duplicates` + `merge_smart_profiles`); bỏ `scan_source_duplicates`, `resolve_duplicate`, `ignore_duplicate` khỏi chatbot. Trùng trong Nguồn dùng nút Quét trùng ở màn Danh bạ. Deploy lại `sca-api`; `assistant` không token → 401.
+
+## 2026-12-07 — Bắt buộc SĐT xác thực, nhiều số mỗi tài khoản; vá quyền sửa profiles
+- Lỗ hổng: `GRANT UPDATE ON profiles TO authenticated` cho người dùng tự đổi `role` thành admin, tự xoá `disabled_at`, tự điền SĐT/email người khác để mạo danh trong chat. Migration `20261207140000_sca_user_phones.sql` gỡ quyền này (app không tự ghi profiles; admin ghi qua service role).
+- Bảng `sca_user_phones` (một số thuộc một tài khoản, có số chính). Chỉ sca-api ghi, sau khi kiểm số vừa xác nhận OTP `phone_change` trên Supabase Auth; xác nhận số phụ xong thì đặt lại số đăng nhập về số chính. Người đăng ký bằng SĐT được chép sẵn (2 số).
+- Khớp chat chỉ dùng số đã xác thực (mọi số của tài khoản) và email đã xác nhận; bỏ `profiles.phone/email`.
+- sca-api: `GET/POST/DELETE /me/phones`. App: màn bắt buộc thêm SĐT sau đăng nhập (OTP WhatsApp), Cài đặt → "Số điện thoại của tôi" (tối đa 5).
+- Sao lưu trước: `tmp/db-backup-predeploy-20261207-1338/` (không commit). Chạy thử trên Postgres dựng từ schema production (Supabase local không khởi động được: thiếu image postgrest v17.1).
+- Kiểm tra production: authenticated không UPDATE được profiles; không tự ghi `sca_user_phones`; anon không gọi được hàm khớp; `/me/phones` không token → 401.
+- Chưa thử: gửi/nhận OTP WhatsApp khi thêm số và việc đặt lại số đăng nhập (cần tài khoản thật + APK mới). Anon/authenticated còn quyền INSERT/DELETE cấp bảng trên profiles nhưng RLS không có policy nên bị chặn.
