@@ -38,7 +38,6 @@ export const SCA_READ_TOOLS = [
   "search_people",
   "get_profile",
   "find_smart_duplicates",
-  "scan_source_duplicates",
   "find_opportunity",
   "list_follow_ups",
   "list_groups",
@@ -61,12 +60,7 @@ const READ_TOOLS: ChatTool[] = [
   },
   {
     name: "find_smart_duplicates",
-    description: "Liệt kê các cặp hồ sơ Smart nghi trùng (cùng tên/bí danh hoặc cùng SĐT), kèm id.",
-    parameters: obj({}),
-  },
-  {
-    name: "scan_source_duplicates",
-    description: "Quét và liệt kê các cặp nghi trùng trong Nguồn liên hệ.",
+    description: "Lọc trùng: liệt kê các cặp hồ sơ Smart nghi trùng (cùng tên/bí danh hoặc cùng SĐT), kèm id. Chỉ lọc trong Smart, không lọc Nguồn liên hệ.",
     parameters: obj({}),
   },
   {
@@ -123,8 +117,6 @@ export const SCA_AGENT_WRITE_TOOLS = [
   "create_follow_up",
   "complete_follow_up",
   "log_interaction",
-  "resolve_duplicate",
-  "ignore_duplicate",
 ] as const satisfies readonly ScaAgentToolName[];
 export type ScaAgentWriteToolName = (typeof SCA_AGENT_WRITE_TOOLS)[number];
 
@@ -228,14 +220,6 @@ const WRITE_TOOLS: Record<ScaAgentWriteToolName, { description: string; paramete
   log_interaction: {
     description: "Ghi một lần tương tác (gọi, gặp, email, nhắn tin, ghi chú) với một liên hệ trong Nguồn.",
     parameters: obj({ source: SOURCE, source_ref: SOURCE_REF, kind: strEnum(SCA_INTERACTION_KINDS, ""), content: str("nội dung") }, ["source", "source_ref", "kind"]),
-  },
-  resolve_duplicate: {
-    description: "Gộp một cặp trùng trong Nguồn (từ scan_source_duplicates): giữ keep, gộp drop.",
-    parameters: obj({ keep: contactRef("người giữ"), drop: contactRef("người gộp") }, ["keep", "drop"]),
-  },
-  ignore_duplicate: {
-    description: "Bỏ qua một cặp nghi trùng trong Nguồn, không gộp.",
-    parameters: obj({ keep: contactRef("người thứ nhất"), drop: contactRef("người thứ hai") }, ["keep", "drop"]),
   },
 };
 

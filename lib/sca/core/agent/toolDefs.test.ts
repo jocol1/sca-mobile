@@ -32,8 +32,6 @@ const SAMPLE_ARGS: Record<(typeof SCA_AGENT_WRITE_TOOLS)[number], Record<string,
   create_follow_up: { source: "external", source_ref: ID_B, due_at: "2026-11-05" },
   complete_follow_up: { id: ID_A, status: "done" },
   log_interaction: { source: "external", source_ref: ID_B, kind: "call", content: "hẹn tuần sau" },
-  resolve_duplicate: { keep: { source: "external", source_ref: ID_A }, drop: { source: "external", source_ref: ID_B } },
-  ignore_duplicate: { keep: { source: "external", source_ref: ID_A }, drop: { source: "external", source_ref: ID_B } },
 };
 
 const dossier = (id: string, name: string, phone = ""): ScaDossier => ({
@@ -79,4 +77,12 @@ test("card previews name real people and never show an id", () => {
   assert.match(update, /Lý Thanh Cần/);
   const merge = proposalPreview({ tool: "merge_smart_profiles", args: SAMPLE_ARGS.merge_smart_profiles, preview: "" }, byId);
   assert.equal(merge, "Gộp Thầy Cần vào Thầy Cần (0859909294) (hồ sơ gộp vào được cất vào lưu trữ)");
+});
+
+test("the assistant only finds duplicates in Smart, never in Sources", () => {
+  const names = scaAgentTools().map((tool) => tool.name);
+  assert.ok(names.includes("find_smart_duplicates") && names.includes("merge_smart_profiles"));
+  for (const name of ["scan_source_duplicates", "resolve_duplicate", "ignore_duplicate"]) {
+    assert.ok(!names.includes(name), name);
+  }
 });

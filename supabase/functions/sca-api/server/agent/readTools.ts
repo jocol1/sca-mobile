@@ -1,7 +1,6 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { SCA_CONTACT_SOURCES, SCA_FOLLOW_UP_STATUSES, type ScaContactSource, type ScaFollowUpStatus } from "../../../_shared/sca/vendor/scaStages.ts";
 import { getDirectoryRow } from "../directoryRepo.ts";
-import { findDuplicates, listDuplicates } from "../duplicateRepo.ts";
 import { listContactGroups } from "../groupRepo.ts";
 import { listFollowUps } from "../followUpRepo.ts";
 import { listRelations } from "../relationRepo.ts";
@@ -172,21 +171,6 @@ async function smartDuplicates(ctx: AgentContext) {
   };
 }
 
-async function sourceDuplicates(ctx: AgentContext) {
-  await findDuplicates(ctx.client);
-  const rows = (await listDuplicates(ctx.client)).slice(0, 12);
-  const side = (source: string, ref: string, row: { full_name?: string; phone?: string | null; company?: string | null } | null | undefined) => ({
-    source,
-    source_ref: ref,
-    name: row?.full_name ?? "?",
-    ...(row?.phone ? { phone: row.phone } : {}),
-    ...(row?.company ? { company: row.company } : {}),
-  });
-  return {
-    pairs: rows.map((row) => ({ reason: row.reason, a: side(row.a_source, row.a_ref, row.a), b: side(row.b_source, row.b_ref, row.b) })),
-  };
-}
-
 async function opportunity(ctx: AgentContext, args: Record<string, unknown>) {
   const need = text(args.need);
   if (!need) return { error: "Thiếu nhu cầu (need)." };
@@ -277,9 +261,7 @@ export async function runReadTool(ctx: AgentContext, name: ScaReadToolName, args
           ? await getProfile(ctx, args)
           : name === "find_smart_duplicates"
             ? await smartDuplicates(ctx)
-            : name === "scan_source_duplicates"
-              ? await sourceDuplicates(ctx)
-              : name === "find_opportunity"
+            : name === "find_opportunity"
                 ? await opportunity(ctx, args)
                 : name === "list_follow_ups"
                   ? await followUps(ctx, args)
